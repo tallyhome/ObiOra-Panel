@@ -45,7 +45,10 @@ final class MonitoringMonitorShow extends Component
         $stats = $runner->statsForPeriod($this->monitor, $range['from'], $range['to']);
         $stats24h = $runner->statsForPeriod($this->monitor, $range24h['from'], $range24h['to']);
         $visitStats = $visits->statsForMonitor($this->monitor);
-        $visits->ensureTrackToken($this->monitor->refresh());
+
+        if ($this->monitor->track_token === null) {
+            $visits->ensureTrackToken($this->monitor);
+        }
 
         $recentChecksLimit = max(1, (int) config('monitoring.recent_checks_display_limit', 200));
         $recentChecks = collect();
@@ -70,7 +73,12 @@ final class MonitoringMonitorShow extends Component
             'stats24h' => $stats24h,
             'visitStats' => $visitStats,
             'embedSnippet' => $visits->embedSnippet($this->monitor),
-            'chartSeries' => $runner->chartSeriesForPeriod($this->monitor, $range['from'], $range['to']),
+            'chartSeries' => $runner->chartSeriesForPeriod(
+                $this->monitor,
+                $range['from'],
+                $range['to'],
+                $range['resolution'] ?? null,
+            ),
             'statusTimeline' => $runner->statusTimelineForPeriod($this->monitor, $range['from'], $range['to'], $range['preset'] ?? $this->timePreset),
             'statusTimelineAxis' => $runner->statusTimelineAxis($range['from'], $range['to'], $range['preset'] ?? $this->timePreset),
             'recentChecks' => $recentChecks,

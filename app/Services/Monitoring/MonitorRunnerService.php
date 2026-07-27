@@ -10,10 +10,15 @@ use App\Models\MonitorCheck;
 use App\Support\UserTimezone;
 use App\Services\Monitoring\Probes\MonitorProbeFactory;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 final class MonitorRunnerService
 {
+    /** Plafond de points graphiques (réactivité Livewire / ApexCharts). */
+    private const MAX_CHART_POINTS = 360;
+
     public function __construct(
         private readonly MonitorProbeFactory $probes,
         private readonly MonitoringPeriodResolver $periods,
@@ -79,7 +84,7 @@ final class MonitorRunnerService
     }
 
     /**
-     * @return array{from: Carbon, to: Carbon, label: string, preset: string}
+     * @return array{from: Carbon, to: Carbon, label: string, preset: string, resolution: string}
      */
     public function resolvePreset(string $preset): array
     {
@@ -90,6 +95,7 @@ final class MonitorRunnerService
             'to' => $range['to'],
             'label' => $range['label'],
             'preset' => $range['preset'],
+            'resolution' => $range['resolution'],
         ];
     }
 
@@ -106,29 +112,24 @@ final class MonitorRunnerService
     /**
      * @return array{categories: list<string>, values: list<int|null>, status_segments: list<array{at: string, status: string}>}
      */
-    public function chartSeriesForPeriod(Monitor $monitor, Carbon $from, Carbon $to): array
+    public function chartSeriesForPeriod(Monitor $monitor, Carbon $from, Carbon $to, ?string $resolution = null): array
     {
-        $checks = MonitorCheck::query()
-            ->where('monitor_id', $monitor->id)
-            ->where('checked_at', '>=', $from)
-            ->where('checked_at', '<=', $to)
-            ->orderBy('checked_at')
-            ->limit(2000)
-            ->get();
-
-        $checks = $this->downsampleChecks($checks, 400);
+        $resolution ??= $this->autoResolution($from, $to);
+        $bucketSeconds = $this->bucketSeconds($resolution);
+        $rows = $this->loadAggregatedLatencySeries($monitor, $from, $to, $bucketSeconds);
 
         $categories = [];
         $values = [];
         $segments = [];
 
-        foreach ($checks as $check) {
-            $label = UserTimezone::format($check->checked_at, 'd/m H:i');
+        foreach ($rows as $row) {
+            $at = Carbon::parse((string) $row->bucket_at);
+            $label = UserTimezone::format($at, 'd/m H:i');
             $categories[] = $label;
-            $values[] = $check->response_ms;
+            $values[] = $row->avg_ms !== null ? (int) round((float) $row->avg_ms) : null;
             $segments[] = [
                 'at' => $label,
-                'status' => $check->status,
+                'status' => ((int) ($row->down_count ?? 0) > 0) ? 'down' : 'up',
             ];
         }
 
@@ -147,38 +148,70 @@ final class MonitorRunnerService
         $presetKey = strtolower($preset ?? '24h');
         $slots = $this->periods->timelineSlots($presetKey);
 
-        $checks = MonitorCheck::query()
-            ->where('monitor_id', $monitor->id)
-            ->where('checked_at', '>=', $from)
-            ->where('checked_at', '<=', $to)
-            ->orderBy('checked_at')
-            ->get();
-
-        if ($checks->isEmpty()) {
-            return array_fill(0, $slots, $this->timelineSegment('nodata', $from, $from));
-        }
-
         $fromTs = $from->timestamp;
         $toTs = $to->timestamp;
         $duration = max(60, $toTs - $fromTs);
-        $bucketSeconds = $duration / $slots;
+        $bucketSeconds = max(1.0, $duration / $slots);
 
-        /** @var array<int, array{up: int, down: int}>|array<int, null> $buckets */
+        /** @var array<int, array{up: int, down: int}|null> $buckets */
         $buckets = array_fill(0, $slots, null);
 
-        foreach ($checks as $check) {
-            if ($check->checked_at === null) {
-                continue;
+        $driver = DB::connection()->getDriverName();
+
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $rows = DB::table('monitor_checks')
+                ->selectRaw(
+                    'LEAST(?, GREATEST(0, FLOOR((UNIX_TIMESTAMP(checked_at) - ?) / ?))) as slot_index',
+                    [$slots - 1, $fromTs, $bucketSeconds]
+                )
+                ->selectRaw("SUM(CASE WHEN status = 'up' THEN 1 ELSE 0 END) as up_count")
+                ->selectRaw("SUM(CASE WHEN status != 'up' THEN 1 ELSE 0 END) as down_count")
+                ->where('monitor_id', $monitor->id)
+                ->where('checked_at', '>=', $from)
+                ->where('checked_at', '<=', $to)
+                ->groupBy('slot_index')
+                ->get();
+
+            if ($rows->isEmpty()) {
+                return array_fill(0, $slots, $this->timelineSegment('nodata', $from, $from));
             }
 
-            $offset = max(0, $check->checked_at->timestamp - $fromTs);
-            $index = (int) min($slots - 1, floor($offset / $bucketSeconds));
+            foreach ($rows as $row) {
+                $index = (int) $row->slot_index;
+                if ($index < 0 || $index >= $slots) {
+                    continue;
+                }
+                $buckets[$index] = [
+                    'up' => (int) $row->up_count,
+                    'down' => (int) $row->down_count,
+                ];
+            }
+        } else {
+            $checks = MonitorCheck::query()
+                ->where('monitor_id', $monitor->id)
+                ->where('checked_at', '>=', $from)
+                ->where('checked_at', '<=', $to)
+                ->orderBy('checked_at')
+                ->get(['checked_at', 'status']);
 
-            $buckets[$index] ??= ['up' => 0, 'down' => 0];
-            if ($check->status === 'up') {
-                $buckets[$index]['up']++;
-            } else {
-                $buckets[$index]['down']++;
+            if ($checks->isEmpty()) {
+                return array_fill(0, $slots, $this->timelineSegment('nodata', $from, $from));
+            }
+
+            foreach ($checks as $check) {
+                if ($check->checked_at === null) {
+                    continue;
+                }
+
+                $offset = max(0, $check->checked_at->timestamp - $fromTs);
+                $index = (int) min($slots - 1, floor($offset / $bucketSeconds));
+
+                $buckets[$index] ??= ['up' => 0, 'down' => 0];
+                if ($check->status === 'up') {
+                    $buckets[$index]['up']++;
+                } else {
+                    $buckets[$index]['down']++;
+                }
             }
         }
 
@@ -252,60 +285,234 @@ final class MonitorRunnerService
      */
     public function statsForPeriod(Monitor $monitor, Carbon $from, Carbon $to): array
     {
-        $checks = MonitorCheck::query()
-            ->where('monitor_id', $monitor->id)
-            ->where('checked_at', '>=', $from)
-            ->where('checked_at', '<=', $to)
-            ->get();
+        $empty = [
+            'uptime_percent' => 0.0,
+            'avg_ms' => null,
+            'min_ms' => null,
+            'max_ms' => null,
+            'checks_total' => 0,
+            'avg_dns_ms' => null,
+            'avg_tcp_ms' => null,
+            'avg_ttfb_ms' => null,
+        ];
 
-        $total = $checks->count();
+        $driver = DB::connection()->getDriverName();
 
-        if ($total === 0) {
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $row = DB::table('monitor_checks')
+                ->where('monitor_id', $monitor->id)
+                ->where('checked_at', '>=', $from)
+                ->where('checked_at', '<=', $to)
+                ->selectRaw('COUNT(*) as checks_total')
+                ->selectRaw("SUM(CASE WHEN status = 'up' THEN 1 ELSE 0 END) as up_count")
+                ->selectRaw('AVG(response_ms) as avg_ms')
+                ->selectRaw('MIN(response_ms) as min_ms')
+                ->selectRaw('MAX(response_ms) as max_ms')
+                ->selectRaw("AVG(CAST(JSON_UNQUOTE(JSON_EXTRACT(metrics, '$.dns_ms')) AS DECIMAL(12,2))) as avg_dns_ms")
+                ->selectRaw("AVG(CAST(JSON_UNQUOTE(JSON_EXTRACT(metrics, '$.tcp_connect_ms')) AS DECIMAL(12,2))) as avg_tcp_ms")
+                ->selectRaw("AVG(CAST(JSON_UNQUOTE(JSON_EXTRACT(metrics, '$.ttfb_ms')) AS DECIMAL(12,2))) as avg_ttfb_ms")
+                ->first();
+
+            $total = (int) ($row->checks_total ?? 0);
+
+            if ($total === 0) {
+                return $empty;
+            }
+
+            $up = (int) ($row->up_count ?? 0);
+
             return [
-                'uptime_percent' => 0.0,
-                'avg_ms' => null,
-                'min_ms' => null,
-                'max_ms' => null,
-                'checks_total' => 0,
-                'avg_dns_ms' => null,
-                'avg_tcp_ms' => null,
-                'avg_ttfb_ms' => null,
+                'uptime_percent' => round(($up / $total) * 100, 2),
+                'avg_ms' => $row->avg_ms !== null ? (int) round((float) $row->avg_ms) : null,
+                'min_ms' => $row->min_ms !== null ? (int) $row->min_ms : null,
+                'max_ms' => $row->max_ms !== null ? (int) $row->max_ms : null,
+                'checks_total' => $total,
+                'avg_dns_ms' => $row->avg_dns_ms !== null ? (int) round((float) $row->avg_dns_ms) : null,
+                'avg_tcp_ms' => $row->avg_tcp_ms !== null ? (int) round((float) $row->avg_tcp_ms) : null,
+                'avg_ttfb_ms' => $row->avg_ttfb_ms !== null ? (int) round((float) $row->avg_ttfb_ms) : null,
             ];
         }
 
-        $up = $checks->where('status', 'up')->count();
-        $latencies = $checks->pluck('response_ms')->filter(fn ($ms) => $ms !== null);
-        $dnsValues = $checks->map(fn ($c) => $c->metrics['dns_ms'] ?? null)->filter(fn ($v) => is_numeric($v));
-        $tcpValues = $checks->map(fn ($c) => $c->metrics['tcp_connect_ms'] ?? null)->filter(fn ($v) => is_numeric($v));
-        $ttfbValues = $checks->map(fn ($c) => $c->metrics['ttfb_ms'] ?? null)->filter(fn ($v) => is_numeric($v));
+        // SQLite / tests : agrégation légère sans hydrater metrics sauf pour DNS/TCP/TTFB.
+        $base = DB::table('monitor_checks')
+            ->where('monitor_id', $monitor->id)
+            ->where('checked_at', '>=', $from)
+            ->where('checked_at', '<=', $to)
+            ->selectRaw('COUNT(*) as checks_total')
+            ->selectRaw("SUM(CASE WHEN status = 'up' THEN 1 ELSE 0 END) as up_count")
+            ->selectRaw('AVG(response_ms) as avg_ms')
+            ->selectRaw('MIN(response_ms) as min_ms')
+            ->selectRaw('MAX(response_ms) as max_ms')
+            ->first();
+
+        $total = (int) ($base->checks_total ?? 0);
+
+        if ($total === 0) {
+            return $empty;
+        }
+
+        $up = (int) ($base->up_count ?? 0);
+        $metricAvgs = $this->averageMetricFieldsSqlite($monitor, $from, $to);
 
         return [
             'uptime_percent' => round(($up / $total) * 100, 2),
-            'avg_ms' => $latencies->isEmpty() ? null : (int) round($latencies->avg()),
-            'min_ms' => $latencies->isEmpty() ? null : (int) $latencies->min(),
-            'max_ms' => $latencies->isEmpty() ? null : (int) $latencies->max(),
+            'avg_ms' => $base->avg_ms !== null ? (int) round((float) $base->avg_ms) : null,
+            'min_ms' => $base->min_ms !== null ? (int) $base->min_ms : null,
+            'max_ms' => $base->max_ms !== null ? (int) $base->max_ms : null,
             'checks_total' => $total,
-            'avg_dns_ms' => $dnsValues->isEmpty() ? null : (int) round($dnsValues->avg()),
-            'avg_tcp_ms' => $tcpValues->isEmpty() ? null : (int) round($tcpValues->avg()),
-            'avg_ttfb_ms' => $ttfbValues->isEmpty() ? null : (int) round($ttfbValues->avg()),
+            'avg_dns_ms' => $metricAvgs['dns'],
+            'avg_tcp_ms' => $metricAvgs['tcp'],
+            'avg_ttfb_ms' => $metricAvgs['ttfb'],
         ];
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, MonitorCheck>  $checks
-     * @return \Illuminate\Support\Collection<int, MonitorCheck>
+     * @return array{dns: ?int, tcp: ?int, ttfb: ?int}
      */
-    private function downsampleChecks(\Illuminate\Support\Collection $checks, int $maxPoints): \Illuminate\Support\Collection
+    private function averageMetricFieldsSqlite(Monitor $monitor, Carbon $from, Carbon $to): array
     {
-        if ($checks->count() <= $maxPoints) {
-            return $checks;
+        // Échantillon borné pour éviter de scanner 40k JSON en tests/SQLite.
+        $rows = MonitorCheck::query()
+            ->where('monitor_id', $monitor->id)
+            ->where('checked_at', '>=', $from)
+            ->where('checked_at', '<=', $to)
+            ->orderByDesc('checked_at')
+            ->limit(500)
+            ->get(['metrics']);
+
+        $dns = [];
+        $tcp = [];
+        $ttfb = [];
+
+        foreach ($rows as $row) {
+            $metrics = $row->metrics ?? [];
+            if (is_numeric($metrics['dns_ms'] ?? null)) {
+                $dns[] = (float) $metrics['dns_ms'];
+            }
+            if (is_numeric($metrics['tcp_connect_ms'] ?? null)) {
+                $tcp[] = (float) $metrics['tcp_connect_ms'];
+            }
+            if (is_numeric($metrics['ttfb_ms'] ?? null)) {
+                $ttfb[] = (float) $metrics['ttfb_ms'];
+            }
         }
 
-        $step = (int) ceil($checks->count() / $maxPoints);
-        $sampled = $checks->values()->filter(
-            fn (MonitorCheck $check, int $index) => $index % $step === 0 || $index === $checks->count() - 1,
-        );
+        return [
+            'dns' => $dns === [] ? null : (int) round(array_sum($dns) / count($dns)),
+            'tcp' => $tcp === [] ? null : (int) round(array_sum($tcp) / count($tcp)),
+            'ttfb' => $ttfb === [] ? null : (int) round(array_sum($ttfb) / count($ttfb)),
+        ];
+    }
 
-        return $sampled->values();
+    /**
+     * @return Collection<int, object>
+     */
+    private function loadAggregatedLatencySeries(Monitor $monitor, Carbon $from, Carbon $to, int $bucketSeconds): Collection
+    {
+        $bucketSeconds = max(60, $bucketSeconds);
+        $driver = DB::connection()->getDriverName();
+
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $rows = DB::table('monitor_checks')
+                ->selectRaw('FLOOR(UNIX_TIMESTAMP(checked_at) / ?) * ? as bucket_ts', [$bucketSeconds, $bucketSeconds])
+                ->selectRaw('AVG(response_ms) as avg_ms')
+                ->selectRaw("SUM(CASE WHEN status != 'up' THEN 1 ELSE 0 END) as down_count")
+                ->where('monitor_id', $monitor->id)
+                ->where('checked_at', '>=', $from)
+                ->where('checked_at', '<=', $to)
+                ->groupBy('bucket_ts')
+                ->orderBy('bucket_ts')
+                ->limit(self::MAX_CHART_POINTS)
+                ->get();
+
+            return $rows->map(function (object $row) {
+                $row->bucket_at = Carbon::createFromTimestamp((int) $row->bucket_ts)->toDateTimeString();
+
+                return $row;
+            });
+        }
+
+        return $this->aggregateLatencyInPhp(
+            MonitorCheck::query()
+                ->where('monitor_id', $monitor->id)
+                ->where('checked_at', '>=', $from)
+                ->where('checked_at', '<=', $to)
+                ->orderBy('checked_at')
+                ->limit(5000)
+                ->get(['checked_at', 'response_ms', 'status']),
+            $bucketSeconds
+        );
+    }
+
+    /**
+     * @param  Collection<int, MonitorCheck>  $checks
+     * @return Collection<int, object>
+     */
+    private function aggregateLatencyInPhp(Collection $checks, int $bucketSeconds): Collection
+    {
+        $buckets = [];
+
+        foreach ($checks as $check) {
+            $ts = $check->checked_at?->timestamp ?? 0;
+            $key = (int) floor($ts / $bucketSeconds);
+
+            if (! isset($buckets[$key])) {
+                $buckets[$key] = [
+                    'at' => $ts,
+                    'n' => 0,
+                    'sum_ms' => 0.0,
+                    'down' => 0,
+                ];
+            }
+
+            $buckets[$key]['n']++;
+            if ($check->response_ms !== null) {
+                $buckets[$key]['sum_ms'] += (float) $check->response_ms;
+            }
+            if ($check->status !== 'up') {
+                $buckets[$key]['down']++;
+            }
+        }
+
+        ksort($buckets);
+        $buckets = array_slice($buckets, 0, self::MAX_CHART_POINTS, true);
+
+        return collect($buckets)->map(function (array $b) {
+            $n = max(1, $b['n']);
+
+            return (object) [
+                'bucket_at' => Carbon::createFromTimestamp($b['at'])->toDateTimeString(),
+                'avg_ms' => $b['sum_ms'] > 0 ? $b['sum_ms'] / $n : null,
+                'down_count' => $b['down'],
+            ];
+        })->values();
+    }
+
+    private function autoResolution(Carbon $from, Carbon $to): string
+    {
+        $hours = max(1, $from->diffInHours($to));
+
+        return match (true) {
+            $hours <= 6 => '1m',
+            $hours <= 24 => '5m',
+            $hours <= 72 => '15m',
+            $hours <= 168 => '30m',
+            $hours <= 720 => '1h',
+            $hours <= 2160 => '6h',
+            default => '1d',
+        };
+    }
+
+    private function bucketSeconds(string $resolution): int
+    {
+        return match ($resolution) {
+            '5m' => 300,
+            '15m' => 900,
+            '30m' => 1800,
+            '1h' => 3600,
+            '6h' => 21600,
+            '1d' => 86400,
+            default => 60,
+        };
     }
 }
