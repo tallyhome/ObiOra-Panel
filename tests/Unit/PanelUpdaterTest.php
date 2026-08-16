@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Contracts\SystemExecutorInterface;
-use App\Models\UpdateHistory;
 use App\Services\Core\PanelUpdater;
-use App\Services\Core\UpdateManager;
-use App\Support\InstalledVersion;
-use App\Support\PanelUpdateIntegrity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -24,20 +19,20 @@ final class PanelUpdaterTest extends TestCase
             $this->markTestSkipped('MAJ panel uniquement sur Linux.');
         }
 
-        $integrity = $this->createMock(PanelUpdateIntegrity::class);
-        $integrity->method('verify')->willReturn([
-            'ok' => false,
-            'missing' => ['install/update-panel.sh'],
-            'warnings' => [],
-        ]);
+        // VERSION est critique et n'est pas restauré par restoreFromGit (install/ seulement).
+        $versionPath = base_path('VERSION');
+        $original = (string) file_get_contents($versionPath);
+        unlink($versionPath);
 
-        $this->app->instance(PanelUpdateIntegrity::class, $integrity);
+        try {
+            $updater = $this->app->make(PanelUpdater::class);
+            $result = $updater->queueUpdate();
 
-        $updater = $this->app->make(PanelUpdater::class);
-        $result = $updater->queueUpdate();
-
-        $this->assertFalse($result['success']);
-        $this->assertStringContainsString('intégrité', strtolower($result['message']));
+            $this->assertFalse($result['success']);
+            $this->assertStringContainsString('intégrité', strtolower($result['message']));
+        } finally {
+            file_put_contents($versionPath, $original);
+        }
     }
 
     public function test_queue_update_refuses_when_no_release_available(): void
@@ -46,7 +41,9 @@ final class PanelUpdaterTest extends TestCase
             $this->markTestSkipped('MAJ panel uniquement sur Linux.');
         }
 
-        file_put_contents(base_path('VERSION'), "99.0.0\n");
+        $versionPath = base_path('VERSION');
+        $original = (string) file_get_contents($versionPath);
+        file_put_contents($versionPath, "99.0.0\n");
 
         Http::fake([
             'api.github.com/repos/*/releases/latest' => Http::response([
@@ -55,11 +52,13 @@ final class PanelUpdaterTest extends TestCase
             ]),
         ]);
 
-        $updater = $this->app->make(PanelUpdater::class);
-        $result = $updater->queueUpdate();
+        try {
+            $updater = $this->app->make(PanelUpdater::class);
+            $result = $updater->queueUpdate();
 
-        $this->assertFalse($result['success']);
-
-        @unlink(base_path('VERSION'));
+            $this->assertFalse($result['success']);
+        } finally {
+            file_put_contents($versionPath, $original);
+        }
     }
 }

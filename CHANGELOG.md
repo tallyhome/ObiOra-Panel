@@ -4,6 +4,15 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.29 - 2026-08-17
+
+### CI + intégrité MAJ
+
+- **CI Tests** : `npm ci` + `npm run build` (Vite manifest requis par les Feature tests)
+- **Scripts** : bits exécutables `+x` restaurés pour `agent/scripts/*.sh` et scripts install critiques
+- **PanelUpdaterTest** : plus de mock de classe `final` — simule fichier VERSION manquant
+- **MonitorRunnerServicePerformanceTest** : `Carbon::setTestNow` pour fenêtre 3d déterministe
+
 ## v4.0.28 - 2026-08-16
 
 ### Correctifs suite de tests
