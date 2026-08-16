@@ -4,6 +4,25 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.27 - 2026-08-16
+
+### Alignement PHP 8.3 (CI)
+
+- CI Tests : matrice figée sur **PHP 8.3** uniquement (retrait 8.2 / 8.4 — 8.2 incompatible avec `composer require ^8.3`)
+- Tests `ChangelogParser` : attentes alignées sur le CHANGELOG actuel (`4.0.27` / historique `3.0.0`)
+
+## v4.0.26 - 2026-08-16
+
+### Perf moniteur
+
+- Accélère les presets moniteur 3D / 30D via agrégations SQL
+
+## v4.0.25 - 2026-08-16
+
+### Docs
+
+- Images promo système et marketplace sur le README GitHub
+
 ## v4.0.24 - 2026-07-24
 
 ### Bases de données — phpMyAdmin + wizard cPanel

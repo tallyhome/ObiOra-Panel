@@ -15,16 +15,18 @@ final class ChangelogParserTest extends TestCase
         $sections = $parser->sections(3);
 
         $this->assertNotEmpty($sections);
-        $this->assertSame('2.1.1', $sections[0]['version']);
+        $this->assertSame('4.0.27', $sections[0]['version']);
         $this->assertNotEmpty($sections[0]['items']);
     }
 
     public function test_returns_notes_for_specific_version(): void
     {
         $parser = new ChangelogParser;
-        $notes = $parser->notesForVersion('1.9.41');
+        // 1.9.41 n'est plus dans les 50 premières sections du CHANGELOG ;
+        // on cible une version historique encore atteinte par notesForVersion().
+        $notes = $parser->notesForVersion('3.0.0');
 
         $this->assertNotNull($notes);
-        $this->assertStringContainsString('Marketplace', $notes);
+        $this->assertStringContainsString('Sécurité serveur', $notes);
     }
 }
