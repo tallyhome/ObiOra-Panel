@@ -9,6 +9,7 @@ use App\Support\InstalledVersion;
 use App\Support\VersionComparator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
 
 final class UpdateManagerTest extends TestCase
@@ -34,6 +35,11 @@ final class UpdateManagerTest extends TestCase
     {
         file_put_contents(base_path('VERSION'), "1.8.9\n");
 
+        // Évite que les tags git locaux (ex. v4.0.29) écrasent le fake HTTP.
+        Process::fake([
+            'git *' => Process::result(''),
+        ]);
+
         Http::fake([
             'api.github.com/repos/*/releases/latest' => Http::response([
                 'tag_name' => 'v1.9.2',
@@ -55,6 +61,10 @@ final class UpdateManagerTest extends TestCase
     public function test_falls_back_to_releases_list_when_latest_endpoint_fails(): void
     {
         file_put_contents(base_path('VERSION'), "1.8.9\n");
+
+        Process::fake([
+            'git *' => Process::result(''),
+        ]);
 
         Http::fake([
             'api.github.com/repos/*/releases/latest' => Http::response([], 404),
@@ -81,6 +91,12 @@ final class UpdateManagerTest extends TestCase
     public function test_prefers_newer_git_tag_over_stale_github_latest_release(): void
     {
         file_put_contents(base_path('VERSION'), "4.0.20\n");
+
+        Process::fake([
+            'git fetch*' => Process::result(''),
+            'git tag*' => Process::result("v4.0.22\nv4.0.21\nv2.1.38\n"),
+            'git *' => Process::result(''),
+        ]);
 
         Http::fake([
             'api.github.com/repos/*/releases/latest' => Http::response([

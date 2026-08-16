@@ -33,19 +33,19 @@ final class StaleResourceRetryTest extends TestCase
         ]);
 
         $manager = $this->app->make(WebsiteManager::class);
+        $threwExists = false;
 
         try {
             $manager->create(['domain' => 'test.example.com'], $server);
-        } catch (\InvalidArgumentException) {
-            // Provisionnement peut échouer en environnement de test
+        } catch (\InvalidArgumentException $e) {
+            $threwExists = str_contains($e->getMessage(), 'existe déjà');
+            // Provisionnement peut échouer (Error) — ce n'est pas bloquant pour le retry.
         }
 
-        $this->assertFalse(
-            Website::query()
-                ->where('server_id', $server->id)
-                ->where('domain', 'test.example.com')
-                ->where('status', WebsiteStatus::Error)
-                ->exists()
+        $this->assertFalse($threwExists, 'Un enregistrement Error/Pending ne doit pas bloquer une nouvelle création.');
+        $this->assertSame(
+            1,
+            Website::query()->where('server_id', $server->id)->where('domain', 'test.example.com')->count(),
         );
     }
 
@@ -65,19 +65,18 @@ final class StaleResourceRetryTest extends TestCase
         ]);
 
         $manager = $this->app->make(DatabaseManager::class);
+        $threwExists = false;
 
         try {
             $manager->create(['name' => 'retry_db'], $server);
-        } catch (\InvalidArgumentException) {
-            //
+        } catch (\InvalidArgumentException $e) {
+            $threwExists = str_contains($e->getMessage(), 'existe déjà');
         }
 
-        $this->assertFalse(
-            ManagedDatabase::query()
-                ->where('server_id', $server->id)
-                ->where('name', 'retry_db')
-                ->where('status', DatabaseStatus::Error)
-                ->exists()
+        $this->assertFalse($threwExists, 'Un enregistrement Error/Pending ne doit pas bloquer une nouvelle création.');
+        $this->assertSame(
+            1,
+            ManagedDatabase::query()->where('server_id', $server->id)->where('name', 'retry_db')->count(),
         );
     }
 }

@@ -4,6 +4,15 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.30 - 2026-08-17
+
+### CI Tests — 7 échecs restants
+
+- **UpdateManagerTest** : `Process::fake` pour isoler des tags git locaux (ex. v4.0.29)
+- **RealtimeConfigTest** : aligne sur le check reachability Reverb (anti-500)
+- **StaleResourceRetryTest** : vérifie le retry (pas « existe déjà ») même si le provisionnement échoue
+- **CrashAnalyzerApiTest** : lit le body streamé gzip (`streamedContent`)
+
 ## v4.0.29 - 2026-08-17
 
 ### CI + intégrité MAJ

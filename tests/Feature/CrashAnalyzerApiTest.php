@@ -201,7 +201,10 @@ final class CrashAnalyzerApiTest extends TestCase
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/gzip');
-        $this->assertStringStartsWith("\x1f\x8b", $response->getContent());
+
+        $body = $response->streamedContent();
+        $this->assertIsString($body);
+        $this->assertStringStartsWith("\x1f\x8b", $body);
     }
 
     public function test_doctor_suite_install_script_is_public(): void
