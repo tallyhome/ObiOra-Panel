@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use App\Enums\MonitorType;
 use App\Models\Monitor;
 use App\Services\Monitoring\MonitorRunnerService;
+use App\Services\Monitoring\MonitoringPeriodResolver;
 use App\Services\Monitoring\Probes\MonitorProbeFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -25,7 +26,7 @@ final class MonitorProbeTest extends TestCase
             'target' => 'https://example.com',
         ]);
 
-        $runner = new MonitorRunnerService(new MonitorProbeFactory);
+        $runner = $this->makeRunner();
         $check = $runner->runCheck($monitor->id);
 
         $this->assertSame('up', $check->status);
@@ -44,7 +45,7 @@ final class MonitorProbeTest extends TestCase
             'keyword_present' => true,
         ]);
 
-        $runner = new MonitorRunnerService(new MonitorProbeFactory);
+        $runner = $this->makeRunner();
         $check = $runner->runCheck($monitor->id);
 
         $this->assertSame('down', $check->status);
@@ -57,10 +58,18 @@ final class MonitorProbeTest extends TestCase
             'target' => '127.0.0.1',
         ]);
 
-        $runner = new MonitorRunnerService(new MonitorProbeFactory);
+        $runner = $this->makeRunner();
         $check = $runner->runCheck($monitor->id);
 
         $this->assertContains($check->status, ['up', 'down']);
         $this->assertNotNull($check->response_ms);
+    }
+
+    private function makeRunner(): MonitorRunnerService
+    {
+        return new MonitorRunnerService(
+            new MonitorProbeFactory,
+            new MonitoringPeriodResolver,
+        );
     }
 }

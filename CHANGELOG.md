@@ -4,6 +4,17 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.28 - 2026-08-16
+
+### Correctifs suite de tests
+
+- **LoginFlowTest** : ne purge plus la connexion sqlite `:memory:` (cascade `VACUUM` / `migrations already exists`)
+- **MonitorProbeTest** : injecte `MonitoringPeriodResolver`
+- **HealthApiTest** : version dynamique via `config('obiora.version')`
+- **LocalDoctorDeployServiceTest** : capture `argv` du `PrivilegedScriptRunner`
+- **Migration permissions** : sync via `PanelPermissions` (plus de `db:seed` pendant migrate)
+- **Route tracking** : import `MonitorVisitController` manquant
+
 ## v4.0.27 - 2026-08-16
 
 ### Alignement PHP 8.3 (CI)

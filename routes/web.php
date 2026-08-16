@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\CrashHunterAgentController;
 use App\Http\Controllers\Api\MonitoringV1ApiController;
 use App\Http\Controllers\ApplicationIconController;
 use App\Http\Controllers\MarketplaceInstallSetupController;
+use App\Http\Controllers\MonitorVisitController;
 use App\Http\Controllers\PrometheusMetricsController;
 use App\Http\Controllers\CrashAnalyzerExportController;
 use App\Http\Controllers\DoctorSuiteExportController;

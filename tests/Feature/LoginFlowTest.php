@@ -71,7 +71,8 @@ final class LoginFlowTest extends TestCase
         } finally {
             Config::set('database.default', $originalDefault);
             DB::purge('broken');
-            DB::purge($originalDefault);
+            // Ne pas purge/reconnect la connexion sqlite :memory: — cela détruit
+            // le schéma RefreshDatabase partagé et provoque « cannot VACUUM… ».
             PanelDatabase::resetCache();
         }
     }

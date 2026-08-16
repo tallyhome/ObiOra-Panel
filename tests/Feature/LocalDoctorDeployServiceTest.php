@@ -29,7 +29,11 @@ final class LocalDoctorDeployServiceTest extends TestCase
 
             public function run(string $command, array $options = []): ProcessResult
             {
-                $this->lastCommand = $command;
+                if ($command !== '') {
+                    $this->lastCommand = $command;
+                } elseif (isset($options['argv']) && is_array($options['argv'])) {
+                    $this->lastCommand = implode(' ', $options['argv']);
+                }
 
                 return ProcessResult::success('OK: ObiOra Doctor & Suite installés');
             }

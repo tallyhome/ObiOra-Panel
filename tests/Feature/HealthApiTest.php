@@ -17,7 +17,7 @@ class HealthApiTest extends TestCase
             ->assertJson([
                 'status' => 'ok',
                 'app' => 'ObiOra Panel',
-                'version' => '1.8.0',
+                'version' => (string) config('obiora.version'),
             ]);
     }
 }
