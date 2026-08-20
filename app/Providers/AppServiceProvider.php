@@ -13,7 +13,6 @@ use App\Services\Core\LicenseManager;
 use App\Services\Core\ServerManager;
 use App\Services\Core\ModuleManager;
 use App\Services\Core\UpdateManager;
-use App\Services\Core\UpdateRecovery;
 use App\Support\InstalledVersion;
 use App\Services\System\LocalExecutor;
 use App\Livewire\Modules\ModuleStubIndex;
@@ -36,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(SystemExecutorInterface::class, LocalExecutor::class);
         $this->app->singleton(LicenseValidatorInterface::class, LicenseManager::class);
         $this->app->singleton(ServerManager::class);
+        $this->app->singleton(\App\Services\Applications\ApplicationCatalog::class);
     }
 
     public function boot(): void
@@ -63,9 +63,7 @@ class AppServiceProvider extends ServiceProvider
 
             if (auth()->check()) {
                 try {
-                    $this->app->make(UpdateRecovery::class)->recoverStale(20);
-                    $check = $this->app->make(UpdateManager::class)->checkForUpdates();
-                    $updateAvailable = (bool) ($check['available'] ?? false);
+                    $updateAvailable = $this->app->make(UpdateManager::class)->cachedUpdateAvailable();
                     $panelVersion = $this->app->make(InstalledVersion::class)->current();
                 } catch (\Throwable $e) {
                     \Illuminate\Support\Facades\Log::warning('Sidebar composer dégradé', [

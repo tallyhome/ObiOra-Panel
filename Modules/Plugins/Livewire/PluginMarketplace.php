@@ -55,6 +55,8 @@ final class PluginMarketplace extends Component
 
     public string $failedInstallLog = '';
 
+    public bool $runtimeHydrated = false;
+
     public function mount(ApplicationManager $manager, ServerManager $serverManager, ApplicationCatalog $catalog): void
     {
         $resumeSlug = session('install_setup_slug');
@@ -72,6 +74,12 @@ final class PluginMarketplace extends Component
             $manager->recoverStaleMarketplaceProgress($server->id);
         }
 
+        $this->resumeInstall($manager, $serverManager);
+    }
+
+    public function loadRuntimeStatuses(ApplicationManager $manager, ServerManager $serverManager): void
+    {
+        $this->runtimeHydrated = true;
         $this->resumeInstall($manager, $serverManager);
     }
 
@@ -428,7 +436,7 @@ final class PluginMarketplace extends Component
             ->map(function (InstalledApplication $app) use ($manager) {
                 return array_merge(
                     ['app' => $app],
-                    $manager->appInfo($app),
+                    $manager->appCardInfo($app, probeRuntime: $this->runtimeHydrated),
                 );
             });
 
@@ -441,7 +449,7 @@ final class PluginMarketplace extends Component
 
         return view('plugins::livewire.plugin-marketplace', [
             'serverName' => $server?->name ?? 'Aucun',
-            'dockerInstalled' => ($dockerManager->info($server)['installed'] ?? false),
+            'dockerInstalled' => $dockerManager->isInstalled($server),
             'installed' => $installed,
             'installedApps' => $installedApps,
             'filtered' => $filtered,

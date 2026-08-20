@@ -29,13 +29,19 @@ final class InstalledVersion
     /**
      * Nombre de commits sur origin/main non présents en local (0 = à jour).
      */
-    public function commitsBehindMain(): ?int
+    public function commitsBehindMain(bool $fetchRemote = true): ?int
     {
         if (! is_dir(base_path('.git'))) {
             return null;
         }
 
-        return Cache::remember('obiora:commits_behind_main', now()->addMinutes(10), function (): ?int {
+        if (! $fetchRemote) {
+            $cached = Cache::get('obiora:commits_behind_main');
+
+            return is_int($cached) ? $cached : null;
+        }
+
+        return Cache::remember('obiora:commits_behind_main', now()->addHours(6), function (): ?int {
             $root = base_path();
 
             Process::path($root)->timeout(15)->run('git fetch origin main --quiet 2>/dev/null');
@@ -53,22 +59,39 @@ final class InstalledVersion
     }
 
     /**
-     * Dernier tag semver connu depuis le dépôt git local (après fetch).
-     * Ne dépend pas de l'API REST GitHub, donc insensible à son rate-limit
-     * (60 requêtes/heure par IP en non-authentifié — souvent épuisé sur des
-     * IP de VPS partagées, ce qui déclenche des erreurs "HTTP 403").
+     * Dernier tag semver connu depuis le dépôt git local.
+     * $fetchRemote = true uniquement depuis le check MAJ (page Licence / cron).
      */
-    public function latestGitTag(): ?string
+    public function latestGitTag(bool $fetchRemote = true): ?string
     {
         if (! is_dir(base_path('.git'))) {
             return null;
         }
 
-        $root = base_path();
+        if (! $fetchRemote) {
+            $cached = Cache::get('obiora:latest_git_tag');
 
-        Process::path($root)->timeout(20)->run('git fetch origin --tags --quiet 2>/dev/null');
+            return is_string($cached) && $cached !== '' ? $cached : $this->readLocalPanelTags();
+        }
 
-        $result = Process::path($root)->timeout(10)->run("git tag -l 'v[1-9].*.*' --sort=-v:refname 2>/dev/null");
+        return Cache::remember('obiora:latest_git_tag', now()->addHours(6), function (): ?string {
+            $root = base_path();
+
+            Process::path($root)->timeout(20)->run('git fetch origin --tags --quiet 2>/dev/null');
+
+            return $this->readLocalPanelTags();
+        });
+    }
+
+    public function forgetRemoteCaches(): void
+    {
+        Cache::forget('obiora:commits_behind_main');
+        Cache::forget('obiora:latest_git_tag');
+    }
+
+    private function readLocalPanelTags(): ?string
+    {
+        $result = Process::path(base_path())->timeout(10)->run("git tag -l 'v[1-9].*.*' --sort=-v:refname 2>/dev/null");
 
         if (! $result->successful()) {
             return null;
@@ -92,8 +115,6 @@ final class InstalledVersion
         if (! is_dir(base_path('.git'))) {
             return null;
         }
-
-        Process::path(base_path())->run('git fetch --tags --quiet 2>/dev/null');
 
         $result = Process::path(base_path())->run('git describe --tags --abbrev=0 2>/dev/null');
 

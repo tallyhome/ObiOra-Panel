@@ -4,6 +4,14 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.32 - 2026-08-20
+
+### Perfs — check MAJ et Marketplace
+
+- **MAJ** : plus de `git fetch --tags` sur chaque page. La sidebar lit un cache (6 h). Vérification réelle sur **Licence & MAJ** (après le premier affichage) et via cron **4×/jour** (`obiora:check-updates`)
+- **Marketplace** : bandeau Docker via `docker version` (pas `docker images`) ; catalogue des packages caché 30 min ; statuts conteneurs chargés après le premier affichage
+- Récupération des MAJ bloquées : hourly en cron, plus dans la sidebar
+
 ## v4.0.31 - 2026-08-20
 
 ### MAJ — ignore les tags Laravel v10–v12

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Support\InstalledVersion;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
 
@@ -41,5 +42,26 @@ final class InstalledVersionTest extends TestCase
         $latest = (new InstalledVersion)->latestGitTag();
 
         $this->assertSame('4.0.30', $latest);
+    }
+
+    public function test_latest_git_tag_without_fetch_skips_git_fetch(): void
+    {
+        Cache::flush();
+
+        Process::fake([
+            'git fetch*' => Process::result('', errorOutput: 'unexpected fetch', exitCode: 1),
+            'git tag*' => Process::result("v4.0.30\n"),
+            'git *' => Process::result(''),
+        ]);
+
+        $latest = (new InstalledVersion)->latestGitTag(fetchRemote: false);
+
+        $this->assertSame('4.0.30', $latest);
+        Process::assertDidntRun(function ($process) {
+            $command = $process->command;
+            $haystack = is_array($command) ? implode(' ', $command) : (string) $command;
+
+            return str_contains($haystack, 'fetch');
+        });
     }
 }

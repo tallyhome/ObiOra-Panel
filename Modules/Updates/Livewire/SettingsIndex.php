@@ -79,11 +79,16 @@ final class SettingsIndex extends Component
         }
 
         $this->loadLicense($licenseService);
-        $this->updateInfo = $updateManager->checkForUpdates();
-        $this->lastCheckedAt = now()->format('d/m/Y H:i:s');
+        $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: false));
         $this->setUpdateFeedback();
         $this->resumePendingUpdate();
         $this->loadSystemMaintenanceStatus($systemMaintenance);
+    }
+
+    public function refreshUpdateCheck(UpdateManager $updateManager): void
+    {
+        $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: true));
+        $this->setUpdateFeedback();
     }
 
     public function activateLicense(LicenseService $licenseService): void
@@ -108,8 +113,7 @@ final class SettingsIndex extends Component
 
     public function checkUpdates(UpdateManager $updateManager): void
     {
-        $this->updateInfo = $updateManager->checkForUpdates(fresh: true);
-        $this->lastCheckedAt = now()->format('d/m/Y H:i:s');
+        $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: true));
         $this->setUpdateFeedback();
 
         $type = ($this->updateInfo['available'] ?? false)
@@ -158,8 +162,7 @@ final class SettingsIndex extends Component
         if ($history === null || in_array($history->status, ['completed', 'failed'], true)) {
             $this->updateRunning = false;
             $this->pendingHistoryId = null;
-            $this->updateInfo = $updateManager->checkForUpdates(fresh: true);
-            $this->lastCheckedAt = now()->format('d/m/Y H:i:s');
+            $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: true));
 
             if ($history === null) {
                 $this->setUpdateFeedback();
@@ -430,6 +433,19 @@ final class SettingsIndex extends Component
         ]);
 
         return $history->fresh() ?? $history;
+    }
+
+    /**
+     * @param  array<string, mixed>  $info
+     */
+    private function applyUpdateInfo(array $info): void
+    {
+        $this->updateInfo = $info;
+
+        $checkedAt = $info['checked_at'] ?? null;
+        $this->lastCheckedAt = is_string($checkedAt) && $checkedAt !== ''
+            ? \Illuminate\Support\Carbon::parse($checkedAt)->format('d/m/Y H:i:s')
+            : null;
     }
 
     public function render(SystemMaintenance $systemMaintenance, ChangelogParser $changelog)

@@ -216,6 +216,7 @@ body {
     &.ok { background: var(--obiora-success); box-shadow: 0 0 8px rgba(61, 214, 140, 0.5); }
     &.warning { background: var(--obiora-warning); box-shadow: 0 0 8px rgba(251, 191, 36, 0.4); }
     &.danger { background: var(--obiora-danger); box-shadow: 0 0 8px rgba(248, 113, 113, 0.4); }
+    &.muted { background: var(--obiora-border); }
 }
 
 // Progress bars (mint green like Swizzin)

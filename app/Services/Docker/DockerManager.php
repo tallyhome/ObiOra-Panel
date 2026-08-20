@@ -9,6 +9,7 @@ use App\Jobs\DockerUninstallJob;
 use App\Models\Server;
 use App\Services\Core\ServerManager;
 use App\Services\System\PrivilegedScriptRunner;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 
@@ -49,6 +50,34 @@ final class DockerManager
         }
 
         return $this->remoteInfo($server);
+    }
+
+    /**
+     * Docker présent (démon joignable) — sans lister images/conteneurs.
+     */
+    public function isInstalled(?Server $server = null): bool
+    {
+        $server ??= $this->serverManager->getCurrentServer();
+
+        if ($server === null) {
+            return false;
+        }
+
+        $cacheKey = 'obiora:docker_installed:'.$server->id;
+
+        return (bool) Cache::remember($cacheKey, now()->addSeconds(60), function () use ($server): bool {
+            if ($this->isLocal($server)) {
+                if (PHP_OS_FAMILY !== 'Linux') {
+                    return true;
+                }
+
+                $result = $this->runScript(base_path('agent/scripts/docker-available.sh'));
+
+                return $result['success'] && str_contains(trim($result['output']), 'YES');
+            }
+
+            return (bool) ($this->remoteInfo($server)['installed'] ?? false);
+        });
     }
 
     /**

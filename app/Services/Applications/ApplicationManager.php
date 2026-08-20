@@ -517,6 +517,34 @@ final class ApplicationManager
     }
 
     /**
+     * Infos grille marketplace (sans inspect Docker ni mots de passe).
+     *
+     * @return array<string, mixed>
+     */
+    public function appCardInfo(InstalledApplication $application, bool $probeRuntime = false): array
+    {
+        $package = $this->catalog->find($application->slug);
+        $metadata = $application->metadata ?? [];
+        $host = $this->accessHost->resolve($application->server);
+        $runtimeType = $package?->effectiveRuntimeType() ?? $metadata['runtime_type'] ?? 'docker';
+        $runtimeTarget = $runtimeType === 'docker'
+            ? ($package?->effectiveContainerName() ?? $metadata['container'] ?? 'obiora-'.$application->slug)
+            : ($package?->effectiveSystemdService() ?? $metadata['service'] ?? $application->slug);
+
+        return [
+            'name' => $application->name,
+            'slug' => $application->slug,
+            'version' => $application->version,
+            'runtime_status' => $probeRuntime ? $this->appRuntimeStatus($application) : 'unknown',
+            'runtime_type' => $runtimeType,
+            'container' => $runtimeTarget,
+            'port' => $metadata['port'] ?? $package?->port(),
+            'url' => $package?->accessUrl($host) ?? $metadata['url'] ?? null,
+            'runtime_warning' => $metadata['runtime_warning'] ?? null,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function appInfo(InstalledApplication $application): array
@@ -910,9 +938,9 @@ final class ApplicationManager
                 return;
             }
 
-            $result = $this->scripts->run(base_path('agent/scripts/docker-info.sh'));
+            $result = $this->scripts->run(base_path('agent/scripts/docker-available.sh'));
 
-            if (! $result->successful || ! str_starts_with(trim($result->output), 'OK:')) {
+            if (! $result->successful || ! str_contains(trim($result->output), 'YES')) {
                 throw new InvalidArgumentException(
                     'Docker est requis pour installer cette application. Allez dans le menu Docker et installez-le d\'abord.'
                 );

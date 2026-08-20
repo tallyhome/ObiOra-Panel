@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Console\Commands\BroadcastDashboardMetricsCommand;
 use App\Console\Commands\EvaluateAlertPoliciesCommand;
 use App\Console\Commands\EvaluateServerMetricsHealthCommand;
+use App\Console\Commands\CheckPanelUpdatesCommand;
 use App\Console\Commands\ExpireDemoAccountsCommand;
 use App\Console\Commands\MonitorServersPingCommand;
+use App\Console\Commands\RecoverStaleUpdatesCommand;
 use App\Console\Commands\RunMonitorsCommand;
 use App\Console\Commands\SendMonitoringAlertsCommand;
 use App\Jobs\CrashAnalyzer\PruneOldMetricsJob;
@@ -35,6 +37,8 @@ if (config('obiora.diagnostics.alerts_email', true)) {
 }
 
 Schedule::command(ExpireDemoAccountsCommand::class)->hourly();
+Schedule::command(RecoverStaleUpdatesCommand::class)->hourly()->withoutOverlapping();
+Schedule::command(CheckPanelUpdatesCommand::class)->everySixHours()->withoutOverlapping();
 
 Schedule::command(RunMonitorsCommand::class)->everyMinute();
 Schedule::command(EvaluateServerMetricsHealthCommand::class)->everyMinute();

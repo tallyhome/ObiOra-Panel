@@ -8,6 +8,7 @@ use App\Services\Core\UpdateManager;
 use App\Support\InstalledVersion;
 use App\Support\VersionComparator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
@@ -163,5 +164,46 @@ final class UpdateManagerTest extends TestCase
         $this->assertSame('4.0.30', $result['latest']);
         $this->assertTrue($result['available']);
         $this->assertSame('4.0.20', $result['current']);
+    }
+
+    public function test_cached_check_does_not_hit_network(): void
+    {
+        file_put_contents(base_path('VERSION'), "4.0.0\n");
+
+        Cache::put(UpdateManager::STATUS_CACHE_KEY, [
+            'current' => '4.0.0',
+            'latest' => '4.0.31',
+            'available' => true,
+            'changelog_url' => 'https://example.test/changelog',
+            'commits_behind' => 0,
+            'error' => null,
+            'checked_at' => '2026-08-20T10:00:00+00:00',
+        ], now()->addHours(6));
+
+        Http::fake();
+        Process::fake();
+
+        $manager = new UpdateManager(new VersionComparator, new InstalledVersion);
+        $result = $manager->checkForUpdates(fresh: false);
+
+        Http::assertNothingSent();
+        $this->assertTrue($result['available']);
+        $this->assertSame('4.0.31', $result['latest']);
+        $this->assertTrue($manager->cachedUpdateAvailable());
+    }
+
+    public function test_offline_snapshot_when_cache_empty_does_not_hit_network(): void
+    {
+        Cache::flush();
+        Http::fake();
+        Process::fake();
+
+        $manager = new UpdateManager(new VersionComparator, new InstalledVersion);
+        $result = $manager->checkForUpdates(fresh: false);
+
+        Http::assertNothingSent();
+        $this->assertFalse($result['available']);
+        $this->assertNull($result['latest']);
+        $this->assertFalse($manager->cachedUpdateAvailable());
     }
 }

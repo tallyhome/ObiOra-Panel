@@ -1,4 +1,4 @@
-<div @if($installRunning) wire:poll.2s="pollInstall" @endif>
+<div @if($installRunning) wire:poll.2s="pollInstall" @endif wire:init="loadRuntimeStatuses">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h1 class="h3 mb-1">Marketplace</h1>
@@ -59,13 +59,14 @@
                                 $dotClass = match($runtime) {
                                     'running' => 'ok',
                                     'stopped' => 'danger',
+                                    'unknown' => 'muted',
                                     default => 'warning',
                                 };
                                 $hasWarning = !empty($app->metadata['runtime_warning']);
                             @endphp
                             <tr @class(['table-warning' => $hasWarning])>
                                 <td>
-                                    <span class="obiora-status-dot {{ $dotClass }}" title="{{ $runtime }}"></span>
+                                    <span class="obiora-status-dot {{ $dotClass }}" title="{{ $runtime === 'unknown' ? 'Vérification…' : $runtime }}"></span>
                                 </td>
                                 <td>
                                     <div class="d-flex align-items-center gap-2">

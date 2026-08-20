@@ -12,10 +12,28 @@ use Illuminate\Support\Facades\Log;
 
 final class UpdateManager
 {
+    public const STATUS_CACHE_KEY = 'obiora:update_status';
+
+    public const STATUS_CACHE_HOURS = 6;
+
     public function __construct(
         private readonly VersionComparator $versionComparator,
         private readonly InstalledVersion $installedVersion,
     ) {}
+
+    /**
+     * Badge sidebar : lecture cache uniquement (pas de git fetch / GitHub).
+     */
+    public function cachedUpdateAvailable(): bool
+    {
+        $cached = Cache::get(self::STATUS_CACHE_KEY);
+
+        if (! is_array($cached)) {
+            return false;
+        }
+
+        return $this->reconcileCachedStatus($cached)['available'] ?? false;
+    }
 
     /**
      * @return array{
@@ -24,31 +42,121 @@ final class UpdateManager
      *     available: bool,
      *     changelog_url: ?string,
      *     commits_behind: ?int,
-     *     error: ?string
+     *     error: ?string,
+     *     checked_at: ?string
      * }
      */
     public function checkForUpdates(bool $fresh = false): array
     {
-        $current = $this->installedVersion->current();
-        $commitsBehind = $this->installedVersion->commitsBehindMain();
+        if (! $fresh) {
+            $cached = Cache::get(self::STATUS_CACHE_KEY);
+            if (is_array($cached)) {
+                return $this->reconcileCachedStatus($cached);
+            }
 
-        $cacheKey = 'obiora:update_check:'.md5((string) config('obiora.github.repository'));
-
-        if ($fresh) {
-            Cache::forget($cacheKey);
+            return $this->offlineSnapshot();
         }
 
+        $status = $this->performRemoteCheck();
+        Cache::put(self::STATUS_CACHE_KEY, $status, now()->addHours(self::STATUS_CACHE_HOURS));
+
+        return $status;
+    }
+
+    /**
+     * @param  array<string, mixed>  $cached
+     * @return array{
+     *     current: string,
+     *     latest: ?string,
+     *     available: bool,
+     *     changelog_url: ?string,
+     *     commits_behind: ?int,
+     *     error: ?string,
+     *     checked_at: ?string
+     * }
+     */
+    private function reconcileCachedStatus(array $cached): array
+    {
+        $current = $this->installedVersion->current();
+        $latest = is_string($cached['latest'] ?? null)
+            ? $this->versionComparator->normalize((string) $cached['latest'])
+            : null;
+        if ($latest !== null && ! $this->versionComparator->isPanelRelease($latest)) {
+            $latest = null;
+        }
+
+        $commitsBehind = (int) ($cached['commits_behind'] ?? 0);
+        $availableByVersion = $latest !== null && $this->versionComparator->isNewer($latest, $current);
+        $availableByGit = $commitsBehind > 0
+            && ($latest === null || ! $this->versionComparator->isNewer($current, $latest));
+
+        return [
+            'current' => $current,
+            'latest' => $latest,
+            'available' => $availableByVersion || $availableByGit,
+            'changelog_url' => is_string($cached['changelog_url'] ?? null) ? $cached['changelog_url'] : null,
+            'commits_behind' => $commitsBehind,
+            'error' => is_string($cached['error'] ?? null) ? $cached['error'] : null,
+            'checked_at' => is_string($cached['checked_at'] ?? null) ? $cached['checked_at'] : null,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     current: string,
+     *     latest: ?string,
+     *     available: bool,
+     *     changelog_url: ?string,
+     *     commits_behind: ?int,
+     *     error: ?string,
+     *     checked_at: ?string
+     * }
+     */
+    private function offlineSnapshot(): array
+    {
+        $current = $this->installedVersion->current();
+
+        return [
+            'current' => $current,
+            'latest' => null,
+            'available' => false,
+            'changelog_url' => null,
+            'commits_behind' => 0,
+            'error' => null,
+            'checked_at' => null,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     current: string,
+     *     latest: ?string,
+     *     available: bool,
+     *     changelog_url: ?string,
+     *     commits_behind: ?int,
+     *     error: ?string,
+     *     checked_at: ?string
+     * }
+     */
+    private function performRemoteCheck(): array
+    {
+        $current = $this->installedVersion->current();
+        $this->installedVersion->forgetRemoteCaches();
+        $commitsBehind = $this->installedVersion->commitsBehindMain(fetchRemote: true);
+
+        $githubKey = 'obiora:update_check:'.md5((string) config('obiora.github.repository'));
+        Cache::forget($githubKey);
+
         /** @var array{latest: ?string, changelog_url: ?string, error: ?string} $remote */
-        $remote = Cache::remember($cacheKey, now()->addMinutes(10), fn () => $this->fetchLatestRelease());
+        $remote = $this->fetchLatestRelease();
 
         $latest = is_string($remote['latest'] ?? null) ? $this->versionComparator->normalize((string) $remote['latest']) : null;
         if ($latest !== null && ! $this->versionComparator->isPanelRelease($latest)) {
             $latest = null;
         }
 
-        $gitTag = $this->installedVersion->latestGitTag();
+        $gitTag = $this->installedVersion->latestGitTag(fetchRemote: true);
 
-        // Max semver entre release API et tags git ObiOra (ignore Laravel v10–v12).
         if ($gitTag !== null && $this->versionComparator->isPanelRelease($gitTag)
             && ($latest === null || $this->versionComparator->isNewer($gitTag, $latest))) {
             $latest = $gitTag;
@@ -57,8 +165,6 @@ final class UpdateManager
 
         $commitsBehind = $commitsBehind ?? 0;
         $availableByVersion = $latest !== null && $this->versionComparator->isNewer($latest, $current);
-
-        // Commits behind sur main : OK seulement si la cible n'est pas un downgrade.
         $availableByGit = $commitsBehind > 0
             && ($latest === null || ! $this->versionComparator->isNewer($current, $latest));
 
@@ -69,6 +175,7 @@ final class UpdateManager
             'changelog_url' => $remote['changelog_url'],
             'commits_behind' => $commitsBehind,
             'error' => $remote['error'],
+            'checked_at' => now()->toIso8601String(),
         ];
     }
 
