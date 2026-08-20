@@ -72,6 +72,10 @@ final class PanelUpdater
         $fromVersion = $this->installedVersion->current();
         $toVersion = ltrim((string) ($check['latest'] ?? ''), 'v');
 
+        if ($toVersion !== '' && ! $this->versionComparator->isPanelRelease($toVersion)) {
+            $toVersion = '';
+        }
+
         // Anti-downgrade : jamais checkout une version plus ancienne (release GitHub stale).
         if ($toVersion === '' || ! $this->versionComparator->isNewer($toVersion, $fromVersion)) {
             if (($check['commits_behind'] ?? 0) > 0) {

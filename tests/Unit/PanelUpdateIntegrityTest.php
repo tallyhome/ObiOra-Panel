@@ -71,6 +71,8 @@ final class PanelUpdateIntegrityTest extends TestCase
         $this->assertStringContainsString('on_update_exit', $script);
         $this->assertStringContainsString('UPDATE_COMPLETED', $script);
         $this->assertStringContainsString('refus downgrade', $script);
+        $this->assertStringContainsString("grep -E '^v[1-9]\\.[0-9]+\\.[0-9]+$'", $script);
+        $this->assertStringContainsString("n'est pas une release ObiOra", $script);
         $this->assertStringContainsString('.composer-install-version', $script);
         $this->assertStringContainsString('OBIORA_RECOVER_LIGHT=1', $script);
         $this->assertStringNotContainsString('prepare_frontend_build_dir', $script);

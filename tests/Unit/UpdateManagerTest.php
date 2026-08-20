@@ -120,4 +120,48 @@ final class UpdateManagerTest extends TestCase
             'latest ne doit jamais être un downgrade'
         );
     }
+
+    public function test_github_and_git_v12_tags_are_ignored_in_favor_of_panel_release(): void
+    {
+        file_put_contents(base_path('VERSION'), "4.0.20\n");
+
+        Process::fake([
+            'git fetch*' => Process::result(''),
+            'git tag*' => Process::result("v12.12.2\nv12.0.0\nv4.0.30\nv4.0.29\n"),
+            'git *' => Process::result(''),
+        ]);
+
+        Http::fake([
+            'api.github.com/repos/*/releases/latest' => Http::response([
+                'tag_name' => 'v12.12.2',
+                'html_url' => 'https://github.com/Obiora-Dev/obiora-panel/releases/tag/v12.12.2',
+            ]),
+            'api.github.com/repos/*/releases*' => Http::response([
+                [
+                    'tag_name' => 'v12.12.2',
+                    'draft' => false,
+                    'prerelease' => false,
+                    'html_url' => 'https://github.com/Obiora-Dev/obiora-panel/releases/tag/v12.12.2',
+                ],
+                [
+                    'tag_name' => 'v4.0.30',
+                    'draft' => false,
+                    'prerelease' => false,
+                    'html_url' => 'https://github.com/Obiora-Dev/obiora-panel/releases/tag/v4.0.30',
+                ],
+            ]),
+            'api.github.com/repos/*/tags*' => Http::response([
+                ['name' => 'v12.12.2'],
+                ['name' => 'v4.0.30'],
+                ['name' => 'v4.0.29'],
+            ]),
+        ]);
+
+        $manager = new UpdateManager(new VersionComparator, new InstalledVersion);
+        $result = $manager->checkForUpdates(fresh: true);
+
+        $this->assertSame('4.0.30', $result['latest']);
+        $this->assertTrue($result['available']);
+        $this->assertSame('4.0.20', $result['current']);
+    }
 }

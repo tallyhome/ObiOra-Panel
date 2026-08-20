@@ -41,11 +41,16 @@ final class UpdateManager
         /** @var array{latest: ?string, changelog_url: ?string, error: ?string} $remote */
         $remote = Cache::remember($cacheKey, now()->addMinutes(10), fn () => $this->fetchLatestRelease());
 
-        $latest = $remote['latest'];
+        $latest = is_string($remote['latest'] ?? null) ? $this->versionComparator->normalize((string) $remote['latest']) : null;
+        if ($latest !== null && ! $this->versionComparator->isPanelRelease($latest)) {
+            $latest = null;
+        }
+
         $gitTag = $this->installedVersion->latestGitTag();
 
-        // Max semver entre release API et tags git locaux (évite latest stale v2.x).
-        if ($gitTag !== null && ($latest === null || $this->versionComparator->isNewer($gitTag, $latest))) {
+        // Max semver entre release API et tags git ObiOra (ignore Laravel v10–v12).
+        if ($gitTag !== null && $this->versionComparator->isPanelRelease($gitTag)
+            && ($latest === null || $this->versionComparator->isNewer($gitTag, $latest))) {
             $latest = $gitTag;
             $remote['changelog_url'] ??= 'https://github.com/'.config('obiora.github.repository').'/releases/tag/v'.$gitTag;
         }
@@ -86,9 +91,9 @@ final class UpdateManager
                 ->get("{$baseUrl}/repos/{$repository}/releases/latest");
 
             if ($response->successful()) {
-                $latest = ltrim((string) $response->json('tag_name', ''), 'v');
+                $latest = $this->versionComparator->normalize((string) $response->json('tag_name', ''));
 
-                if ($latest !== '') {
+                if ($this->versionComparator->isPanelRelease($latest)) {
                     $release = [
                         'latest' => $latest,
                         'changelog_url' => $response->json('html_url'),
@@ -130,7 +135,7 @@ final class UpdateManager
     {
         $tag = $this->installedVersion->latestGitTag();
 
-        if ($tag === null) {
+        if ($tag === null || ! $this->versionComparator->isPanelRelease($tag)) {
             return null;
         }
 
@@ -184,9 +189,9 @@ final class UpdateManager
                     continue;
                 }
 
-                $tag = ltrim((string) ($release['tag_name'] ?? ''), 'v');
+                $tag = $this->versionComparator->normalize((string) ($release['tag_name'] ?? ''));
 
-                if ($tag === '') {
+                if (! $this->versionComparator->isPanelRelease($tag)) {
                     continue;
                 }
 
@@ -233,11 +238,17 @@ final class UpdateManager
     {
         $tagLatest = $this->fetchLatestTag($repository, $baseUrl);
 
-        if ($tagLatest === null) {
+        if ($tagLatest === null || ! $this->versionComparator->isPanelRelease($tagLatest)) {
             return $release;
         }
 
-        $currentLatest = $release['latest'];
+        $currentLatest = is_string($release['latest'] ?? null)
+            ? $this->versionComparator->normalize((string) $release['latest'])
+            : null;
+        if ($currentLatest !== null && ! $this->versionComparator->isPanelRelease($currentLatest)) {
+            $currentLatest = null;
+            $release['latest'] = null;
+        }
 
         if ($currentLatest === null || $this->versionComparator->isNewer($tagLatest, $currentLatest)) {
             $release['latest'] = $tagLatest;
@@ -277,9 +288,9 @@ final class UpdateManager
             $tags = $response->json() ?? [];
 
             foreach ($tags as $tag) {
-                $name = ltrim((string) ($tag['name'] ?? ''), 'v');
+                $name = $this->versionComparator->normalize((string) ($tag['name'] ?? ''));
 
-                if ($name === '' || ! preg_match('/^\d+\.\d+/', $name)) {
+                if (! $this->versionComparator->isPanelRelease($name)) {
                     continue;
                 }
 

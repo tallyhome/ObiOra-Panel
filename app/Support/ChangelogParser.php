@@ -55,7 +55,7 @@ final class ChangelogParser
     {
         $normalized = ltrim(trim($version), 'vV');
 
-        foreach ($this->sections(50) as $section) {
+        foreach ($this->sections(200) as $section) {
             if ($section['version'] === $normalized) {
                 return $section['body'] !== '' ? $section['body'] : implode("\n", $section['items']);
             }

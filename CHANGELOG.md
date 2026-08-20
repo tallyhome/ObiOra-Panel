@@ -4,6 +4,15 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.31 - 2026-08-20
+
+### MAJ — ignore les tags Laravel v10–v12
+
+- **Cause** : `git tag -l --sort=-v:refname` prenait `v12.x` (tags Laravel locaux) pour la dernière version ObiOra → proposition de MAJ vers Laravel et checkout destructeur
+- **Détection** : seuls les tags panel `x.y.z` majors **1–9** sont des releases ; GitHub / git local / `UpdateManager` filtrent le reste
+- **Checkout** : `update-panel.sh` refuse `v12.x` avant tout `sort -V`, puis bascule sur le dernier tag panel ou `origin/main`
+- **Récupération** : une VERSION hors panel (ex. après un mauvais checkout) n’empêche plus d’installer une vraie release
+
 ## v4.0.30 - 2026-08-17
 
 ### CI Tests — 7 échecs restants

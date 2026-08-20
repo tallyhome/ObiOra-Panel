@@ -165,8 +165,14 @@ checkout_target_release() {
         return
     fi
 
-    # Anti-downgrade : jamais revenir à un tag plus ancien que VERSION actuelle.
-    if [[ -n "${tag}" && -n "${current}" && "${tag}" != "${current}" ]]; then
+    # Refus explicite des tags hors panel (ex. v12.x Laravel) avant tout sort -V.
+    if [[ -n "${tag}" && ! "${tag}" =~ ^[1-9]\.[0-9]+\.[0-9]+$ ]]; then
+        echo "WARN: tag v${tag} n'est pas une release ObiOra — recherche du dernier tag panel"
+        tag=""
+    fi
+
+    # Anti-downgrade : seulement si VERSION actuelle est une vraie release panel.
+    if [[ "${current}" =~ ^[1-9]\.[0-9]+\.[0-9]+$ ]] && [[ -n "${tag}" && "${tag}" != "${current}" ]]; then
         local lowest
         lowest="$(printf '%s\n%s\n' "${tag}" "${current}" | sort -V | head -1)"
         if [[ "${lowest}" == "${tag}" ]]; then
@@ -176,7 +182,10 @@ checkout_target_release() {
     fi
 
     if [[ -z "${tag}" ]]; then
-        tag="$(git tag -l 'v*' --sort=-v:refname 2>/dev/null | head -1 || true)"
+        # Uniquement tags ObiOra x.y.z (majors 1–9). Ignore Laravel v10–v12.
+        tag="$(git tag -l 'v[1-9].*.*' --sort=-v:refname 2>/dev/null \
+            | grep -E '^v[1-9]\.[0-9]+\.[0-9]+$' \
+            | head -1 || true)"
         tag="${tag#v}"
     fi
 
@@ -187,7 +196,7 @@ checkout_target_release() {
     fi
 
     # Re-check anti-downgrade après résolution du dernier tag
-    if [[ -n "${current}" && "${tag}" != "${current}" ]]; then
+    if [[ "${current}" =~ ^[1-9]\.[0-9]+\.[0-9]+$ ]] && [[ "${tag}" != "${current}" ]]; then
         local lowest2
         lowest2="$(printf '%s\n%s\n' "${tag}" "${current}" | sort -V | head -1)"
         if [[ "${lowest2}" == "${tag}" ]]; then

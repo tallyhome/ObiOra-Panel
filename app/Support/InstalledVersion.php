@@ -68,16 +68,18 @@ final class InstalledVersion
 
         Process::path($root)->timeout(20)->run('git fetch origin --tags --quiet 2>/dev/null');
 
-        $result = Process::path($root)->timeout(10)->run('git tag -l --sort=-v:refname 2>/dev/null');
+        $result = Process::path($root)->timeout(10)->run("git tag -l 'v[1-9].*.*' --sort=-v:refname 2>/dev/null");
 
         if (! $result->successful()) {
             return null;
         }
 
-        foreach (preg_split('/\r?\n/', trim($result->output())) ?: [] as $line) {
-            $tag = ltrim(trim($line), 'v');
+        $versions = new VersionComparator;
 
-            if ($tag !== '' && preg_match('/^\d+\.\d+/', $tag)) {
+        foreach (preg_split('/\r?\n/', trim($result->output())) ?: [] as $line) {
+            $tag = $versions->normalize($line);
+
+            if ($versions->isPanelRelease($tag)) {
                 return $tag;
             }
         }
@@ -99,9 +101,10 @@ final class InstalledVersion
             return null;
         }
 
-        $tag = ltrim(trim($result->output()), 'v');
+        $versions = new VersionComparator;
+        $tag = $versions->normalize($result->output());
 
-        return $tag !== '' ? $tag : null;
+        return $versions->isPanelRelease($tag) ? $tag : null;
     }
 
     private function fromVersionFile(): ?string

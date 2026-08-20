@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use App\Services\Core\PanelUpdater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
 
 final class PanelUpdaterTest extends TestCase
@@ -43,13 +44,28 @@ final class PanelUpdaterTest extends TestCase
 
         $versionPath = base_path('VERSION');
         $original = (string) file_get_contents($versionPath);
-        file_put_contents($versionPath, "99.0.0\n");
+        file_put_contents($versionPath, "9.9.9\n");
 
         Http::fake([
             'api.github.com/repos/*/releases/latest' => Http::response([
-                'tag_name' => 'v99.0.0',
+                'tag_name' => 'v9.9.9',
                 'html_url' => 'https://example.com/release',
             ]),
+            'api.github.com/repos/*/releases*' => Http::response([
+                [
+                    'tag_name' => 'v9.9.9',
+                    'draft' => false,
+                    'prerelease' => false,
+                    'html_url' => 'https://example.com/release',
+                ],
+            ]),
+            'api.github.com/repos/*/tags*' => Http::response([
+                ['name' => 'v9.9.9'],
+            ]),
+        ]);
+
+        Process::fake([
+            'git *' => Process::result(''),
         ]);
 
         try {

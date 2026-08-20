@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Support\InstalledVersion;
+use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
 
 final class InstalledVersionTest extends TestCase
@@ -27,5 +28,18 @@ final class InstalledVersionTest extends TestCase
                 @unlink($path);
             }
         }
+    }
+
+    public function test_latest_git_tag_ignores_laravel_v12_tags(): void
+    {
+        Process::fake([
+            'git fetch*' => Process::result(''),
+            'git tag*' => Process::result("v12.12.2\nv12.0.0\nv4.0.30\nv4.0.29\n"),
+            'git *' => Process::result(''),
+        ]);
+
+        $latest = (new InstalledVersion)->latestGitTag();
+
+        $this->assertSame('4.0.30', $latest);
     }
 }
