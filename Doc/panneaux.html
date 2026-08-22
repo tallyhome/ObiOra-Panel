@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Autres panneaux — Doc ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Autres panneaux · Vue d’ensemble</span>
+        </header>
+        <main class="content">
+            <h1>Installer à côté d’un autre panel web ?</h1>
+            <p class="lead">cPanel, Webuzo, Plesk et les autres sont eux aussi des panneaux complets. Deux panels sur la même machine se battent pour Nginx/Apache, PHP-FPM et les ports 80/443.</p>
+
+            <div class="callout danger">
+                <strong>Règle</strong>
+                N’exécutez <strong>pas</strong> <code>install/install.sh</code> sur un serveur de production qui a déjà un panel, sauf si vous acceptez de le remplacer.
+            </div>
+
+            <h2>Matrice</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Environnement</th>
+                        <th>install.sh</th>
+                        <th>ObiOra complet (Docker, services, MAJ)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>VPS vierge</td>
+                        <td><span class="badge">Oui</span></td>
+                        <td><span class="badge">Oui</span></td>
+                    </tr>
+                    <tr>
+                        <td>Hébergement mutualisé cPanel / Webuzo</td>
+                        <td><span class="badge danger">Non</span></td>
+                        <td><span class="badge danger">Non</span> (pas de root)</td>
+                    </tr>
+                    <tr>
+                        <td>VPS WHM/cPanel, Webuzo, Plesk…</td>
+                        <td><span class="badge danger">Non</span> (conflit 80/443)</td>
+                        <td>Uniquement via <a href="cpanel.html">proxy</a> ou <strong>2ᵉ VPS</strong></td>
+                    </tr>
+                    <tr>
+                        <td>Nœud Virtualizor / Proxmox / SolusVM</td>
+                        <td><span class="badge warn">Avec profil</span></td>
+                        <td>Oui si les ports web du panel hôte ne sont pas 80/443 d’ObiOra — voir <a href="autres-panels.html">autres panels</a></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>Trois stratégies saines</h2>
+            <div class="grid">
+                <div class="card">
+                    <h3>1. Deux machines</h3>
+                    <p>Gardez cPanel/Webuzo pour les sites clients. Installez ObiOra sur un <strong>VPS dédié</strong>. C’est le scénario le plus simple et le plus sûr.</p>
+                </div>
+                <div class="card">
+                    <h3>2. Reverse proxy</h3>
+                    <p>Un sous-domaine (<code>panel.mondomaine.com</code>) sur le panel existant redirige vers ObiOra (autre IP, ou autre port si vous avez customisé Nginx — non supporté par l’installateur).</p>
+                </div>
+                <div class="card">
+                    <h3>3. Remplacer le panel</h3>
+                    <p>Sauvegarde, suppression de cPanel/Webuzo, puis installateur ObiOra sur machine propre. Irréversible sans restore.</p>
+                </div>
+            </div>
+
+            <h2>Pourquoi une « app Laravel » dans cPanel ne suffit pas</h2>
+            <p>ObiOra a besoin de <strong>root</strong> pour Docker, systemd, sudoers, le helper de mise à jour et les scripts <code>agent/scripts/*.sh</code>. Un compte FTP + PHP 8.3 dans <code>public_html</code> donnerait au mieux une UI cassée, sans Marketplace ni MAJ panel.</p>
+
+            <div class="footer-nav">
+                <a href="installer-vps.html">← VPS dédié</a>
+                <a href="cpanel.html">cPanel / WHM →</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Utilisation — Doc ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Après l’install · Utilisation</span>
+        </header>
+        <main class="content">
+            <h1>Utiliser ObiOra Panel</h1>
+            <p class="lead">Tour d’horizon des menus une fois connecté. Les droits dépendent du rôle (super-admin voit tout).</p>
+
+            <h2>Dashboard</h2>
+            <p>Vue d’ensemble du serveur courant : charge, disque, mémoire, raccourcis. Le sélecteur de serveur (multi-serveurs) change le contexte des autres modules.</p>
+
+            <h2>Marketplace</h2>
+            <p>Catalogue d’applications (seedbox / self-hosting) : Plex, Jellyfin, qBittorrent, Nextcloud, FileBrowser, Sonarr, etc.</p>
+            <ol>
+                <li>Vérifiez que Docker est installé (bandeau sinon).</li>
+                <li>Cliquez Installer — un assistant demande parfois domaine, identifiants, base.</li>
+                <li>Le centre de contrôle liste les apps : start / stop / logs / URL.</li>
+            </ol>
+            <p>L’installation tourne en file d’attente (barre de progression). Ne redémarrez pas <code>obiora-queue</code> pendant une install ou une MAJ panel.</p>
+
+            <h2>Serveurs</h2>
+            <p>Le maître (machine du panel) est créé à l’install. Ajoutez des slaves avec l’agent (voir <a href="configuration.html">configuration</a>). Ping pour valider. Profils dédiés (Virtualizor, Proxmox…) influencent le Doctor.</p>
+
+            <h2>Services</h2>
+            <p>Start / stop / restart des unités systemd du serveur courant (Nginx, PHP-FPM, Docker…), via scripts allowlistés.</p>
+
+            <h2>Sites web</h2>
+            <p>Vhosts Nginx, PHP, SSL. Créez un site, pointez le DNS, activez le certificat. Ce module remplace une partie de ce que ferait cPanel « Domaines » — sur <em>ce</em> serveur ObiOra uniquement.</p>
+
+            <h2>Bases de données</h2>
+            <p>Assistant création base + utilisateur (parcours type cPanel) et lien phpMyAdmin (conteneur Docker, port souvent 8099).</p>
+
+            <h2>Docker</h2>
+            <p>Install / désinstall Docker, liste des conteneurs, actions start/stop. Indispensable au Marketplace.</p>
+
+            <h2>Sauvegardes</h2>
+            <p>Jobs de backup du panel / données selon le module. Planifiez avant une MAJ majeure.</p>
+
+            <h2>Monitoring</h2>
+            <p>Sondes (HTTPS, ping, port), métriques agent, alertes e-mail. Distinct du <strong>Doctor</strong> (santé disque/RAM/services) et du <strong>Crash Analyzer</strong> (OOM, reboots). En cas de doute : Monitor = « c’est up ? », Doctor = « pourquoi c’est malade ? ».</p>
+
+            <h2>Assistant IA</h2>
+            <p>Aide contextuelle (clé API / solde selon config). Optionnel.</p>
+
+            <h2>Infrastructure</h2>
+            <p>SSL, pare-feu, utilisateurs, Nginx, Redis, FTP, DNS, Virtualizor, etc. selon modules activés. Les entrées « stub » sont des écrans placeholder pour des briques pas encore livrées.</p>
+
+            <h2>Licence &amp; MAJ</h2>
+            <ul>
+                <li>Vérifier les mises à jour (GitHub Releases).</li>
+                <li>Lancer une MAJ panel : ne fermez pas la session ; une page d’attente s’affiche.</li>
+                <li>Historique et logs en cas d’échec.</li>
+            </ul>
+            <p>Le badge « ! » dans la sidebar vient d’un cache (environ 6 h), pas d’un fetch à chaque page.</p>
+
+            <h2>Mises à jour en ligne de commande (secours)</h2>
+<pre><code>cd /opt/obiora-panel
+git fetch --tags
+# Préférez le menu Licence &amp; MAJ. En SSH uniquement si le panel est HS.</code></pre>
+
+            <div class="footer-nav">
+                <a href="configuration.html">← Configuration</a>
+                <a href="faq.html">FAQ →</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

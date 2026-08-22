@@ -4,6 +4,14 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.33 - 2026-08-22
+
+### Documentation utilisateur + visuels Promo
+
+- **Manuel HTML** : dossier `Doc/` (installation VPS, cPanel, Webuzo, autres panels, configuration, utilisation, FAQ)
+- **Promo** : images marketing dans `Promo/`
+- **README** : lien vers `Doc/index.html`
+
 ## v4.0.32 - 2026-08-20
 
 ### Perfs — check MAJ et Marketplace

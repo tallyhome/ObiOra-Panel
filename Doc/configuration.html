@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Configuration — Doc ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Après l’install · Configuration</span>
+        </header>
+        <main class="content">
+            <h1>Configuration après installation</h1>
+            <p class="lead">Une fois l’installateur terminé, ces étapes rendent le panel utilisable et sûr.</p>
+
+            <h2>1. Compte admin</h2>
+            <ol>
+                <li>Ouvrez <code>https://votre-domaine/setup</code> (ou <code>http://IP/setup</code>).</li>
+                <li>Nom, e-mail, mot de passe fort.</li>
+                <li>Le premier utilisateur est <strong>super-admin</strong>.</li>
+            </ol>
+            <p>Si <code>/setup</code> redirige vers le login, un admin existe déjà.</p>
+
+            <h2>2. URL publique et HTTPS</h2>
+            <p>Dans <code>/opt/obiora-panel/.env</code> (installateur le remplit) :</p>
+<pre><code>APP_URL=https://panel.example.com
+OBIORA_PUBLIC_URL=https://panel.example.com
+APP_DEBUG=false
+APP_ENV=production</code></pre>
+            <p>Après modification :</p>
+<pre><code>cd /opt/obiora-panel
+sudo -u obiora php artisan config:clear
+sudo -u obiora php artisan config:cache</code></pre>
+            <p>Le SSL Let’s Encrypt est posé si vous avez passé <code>--domain</code> et <code>--email</code>. Sinon : menu Infrastructure → SSL, ou Certbot manuellement.</p>
+
+            <h2>3. Docker (Marketplace)</h2>
+            <p>Par défaut l’installateur pose Docker. Dans le panel : menu <strong>Docker</strong> — le bandeau « Docker requis » de la Marketplace doit disparaître. Sans Docker, la plupart des apps (Plex, Nextcloud, qBittorrent…) ne s’installent pas.</p>
+
+            <h2>4. Licence &amp; mises à jour</h2>
+            <p>Menu <strong>Licence &amp; MAJ</strong> :</p>
+            <ul>
+                <li>Collez une clé si AdminLicence est activé (<code>OBIORA_LICENSE_ENABLED</code>).</li>
+                <li>Sinon le panel fonctionne en mode local / grâce.</li>
+                <li>Les mises à jour se vérifient sur cette page (et en cron 4 fois par jour). N’appliquez une MAJ que depuis ce menu.</li>
+            </ul>
+            <p>Plans indicatifs : free (1 serveur / 3 users), pro, enterprise — selon votre configuration AdminLicence.</p>
+
+            <h2>5. Pare-feu</h2>
+            <p>L’installateur ouvre 80, 443 et SSH. Pour un slave : port agent <strong>9100</strong> (ou celui choisi). N’ouvrez pas MySQL (3306) sur Internet.</p>
+
+            <h2>6. Utilisateurs et rôles</h2>
+            <p>Infrastructure → Utilisateurs : créez des comptes avec les permissions Spatie (dashboard, plugins, serveurs, monitoring…). Le super-admin contourne les gates.</p>
+
+            <h2>7. Serveurs distants (optionnel)</h2>
+            <p>Sur chaque VPS à piloter :</p>
+<pre><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/tallyhome/ObiOra-Panel/main/Slave/install.sh)</code></pre>
+            <p>Copiez la clé API affichée. Sur le maître : <strong>Serveurs → Ajouter</strong> → IP + clé → Ping.</p>
+            <p>Options slave : <code>--port 9100 --dir /opt/obiora-slave</code>.</p>
+
+            <h2>8. Temps réel (optionnel)</h2>
+            <p>Reverb est désactivé par défaut (<code>BROADCAST_CONNECTION=null</code>) pour éviter des 500 si le service tombe. À n’activer que si vous voulez le dashboard live WebSocket.</p>
+
+            <h2>Fichiers sensibles</h2>
+            <table>
+                <thead><tr><th>Chemin</th><th>Contenu</th></tr></thead>
+                <tbody>
+                    <tr><td><code>/opt/obiora-panel/.env</code></td><td>Secrets Laravel, Redis, licence</td></tr>
+                    <tr><td><code>/root/.obiora_db_credentials</code></td><td>Mot de passe MariaDB panel</td></tr>
+                    <tr><td><code>/var/log/obiora-install.log</code></td><td>Journal d’install</td></tr>
+                </tbody>
+            </table>
+
+            <div class="footer-nav">
+                <a href="autres-panels.html">← Autres panels</a>
+                <a href="utilisation.html">Utilisation →</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Documentation — ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body data-page="index.html">
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Documentation utilisateur</span>
+        </header>
+        <main class="content">
+            <p><span class="badge">Manuel</span></p>
+            <h1>ObiOra Panel — installer, configurer, administrer</h1>
+            <p class="lead">
+                ObiOra est un <strong>panneau de contrôle Linux</strong> (seedbox, multi-serveurs, Docker, sites, monitoring).
+                Ce n’est pas un site PHP à déposer dans un hébergement mutualisé.
+            </p>
+
+            <div class="callout ok">
+                <strong>Chemin recommandé</strong>
+                Un VPS ou dédié <em>vierge</em> (Debian, Ubuntu, AlmaLinux ou Rocky), en root, sans cPanel / Webuzo / Plesk.
+                Une commande installe Nginx, PHP 8.3, MariaDB, Redis et le panel.
+            </div>
+
+            <div class="grid">
+                <a class="card" href="installer-vps.html">
+                    <h3>Installer sur un VPS</h3>
+                    <p>One-liner, options, SSL, premier compte admin.</p>
+                </a>
+                <a class="card" href="cpanel.html">
+                    <h3>cPanel / WHM</h3>
+                    <p>Pourquoi ça cohabite mal, et les 3 scénarios possibles.</p>
+                </a>
+                <a class="card" href="webuzo.html">
+                    <h3>Webuzo</h3>
+                    <p>Conflits de ports, reverse proxy, ou serveur dédié ObiOra.</p>
+                </a>
+                <a class="card" href="utilisation.html">
+                    <h3>Utiliser le produit</h3>
+                    <p>Marketplace, serveurs, sites, Docker, Licence &amp; MAJ.</p>
+                </a>
+            </div>
+
+            <h2>Ce que ObiOra installe</h2>
+            <p>L’installateur officiel prend le contrôle de la machine : il n’est pas prévu pour s’ajouter « à côté » d’un autre panel qui occupe déjà les ports 80 et 443.</p>
+            <table>
+                <thead>
+                    <tr><th>Composant</th><th>Rôle</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Nginx + PHP 8.3-FPM</td><td>Interface web du panel</td></tr>
+                    <tr><td>MariaDB + Redis</td><td>Base et cache</td></tr>
+                    <tr><td>systemd (queue, scheduler, agent)</td><td>Tâches de fond, MAJ, multi-serveurs</td></tr>
+                    <tr><td>Docker (par défaut)</td><td>Marketplace (Plex, Nextcloud, qBittorrent…)</td></tr>
+                    <tr><td>Pare-feu (UFW / firewalld)</td><td>Ports 80, 443, SSH</td></tr>
+                </tbody>
+            </table>
+
+            <h2>Ouvrir cette documentation</h2>
+            <ol>
+                <li>Clonez le dépôt, puis ouvrez <code>Doc/index.html</code> dans le navigateur.</li>
+                <li>Ou servez le dossier : <code>python -m http.server -d Doc 8088</code> puis allez sur <code>http://localhost:8088</code>.</li>
+            </ol>
+
+            <div class="footer-nav">
+                <span></span>
+                <a href="prerequis.html">Prérequis →</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

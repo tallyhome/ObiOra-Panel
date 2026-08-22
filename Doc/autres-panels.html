@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Plesk, DirectAdmin et autres — Doc ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Autres panneaux · Plesk, DirectAdmin…</span>
+        </header>
+        <main class="content">
+            <h1>Plesk, DirectAdmin, CyberPanel, Hestia, aaPanel…</h1>
+            <p class="lead">Même logique que cPanel/Webuzo : un panel = une pile web. ObiOra veut la sienne. Le tableau ci-dessous indique la voie raisonnable.</p>
+
+            <table>
+                <thead><tr><th>Panel</th><th>Sur la même machine qu’ObiOra</th><th>Conseil</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Plesk</strong></td>
+                        <td>Conflit Nginx/Apache Plesk vs Nginx ObiOra</td>
+                        <td>2ᵉ VPS, ou DNS A vers ObiOra</td>
+                    </tr>
+                    <tr>
+                        <td><strong>DirectAdmin</strong></td>
+                        <td>Idem (CustomBuild, ports 80/443)</td>
+                        <td>Ne pas lancer <code>install.sh</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>CyberPanel</strong> (OpenLiteSpeed)</td>
+                        <td>OLS vs Nginx</td>
+                        <td>VPS dédié ObiOra</td>
+                    </tr>
+                    <tr>
+                        <td><strong>HestiaCP</strong></td>
+                        <td>Nginx/Apache Hestia vs Nginx ObiOra</td>
+                        <td>VPS dédié ObiOra</td>
+                    </tr>
+                    <tr>
+                        <td><strong>aaPanel / Coolify / CloudPanel</strong></td>
+                        <td>Même conflit de reverse proxy</td>
+                        <td>Un seul « chef » par serveur</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Apache ou Nginx seul</strong> (sans panel)</td>
+                        <td>L’installateur <em>remplace</em> la conf web</td>
+                        <td>OK si vous acceptez qu’ObiOra prenne 80/443</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2>Hyperviseurs (profils d’install ObiOra)</h2>
+            <p>L’installateur connaît un <code>--host-profile</code> pour les <strong>hôtes dédiés</strong>, pas pour cohabiter avec cPanel :</p>
+            <table>
+                <thead><tr><th>Profil</th><th>Usage</th></tr></thead>
+                <tbody>
+                    <tr><td><code>bare_metal</code></td><td>Dédié classique (OVH, Hetzner…)</td></tr>
+                    <tr><td><code>virtualizor</code></td><td>Nœud KVM Virtualizor (SSH souvent 2212, module Doctor Virtualizor)</td></tr>
+                    <tr><td><code>proxmox</code></td><td>Hôte Proxmox VE — attention : l’UI PVE est en général sur 8006, pas 80. Un Nginx ObiOra sur 80/443 peut cohabiter <em>si</em> vous ne cassez pas <code>/etc/pve</code>. Testez sur un lab.</td></tr>
+                    <tr><td><code>solusvm</code></td><td>Nœud SolusVM</td></tr>
+                    <tr><td><code>custom</code> / <code>auto</code></td><td>Détection ou profil générique</td></tr>
+                </tbody>
+            </table>
+<pre><code>bash install/install.sh --domain panel.example.com --email admin@example.com \
+  --host-profile virtualizor --mode standard</code></pre>
+
+            <div class="callout warn">
+                <strong>Virtualizor / Proxmox</strong>
+                Installez ObiOra de préférence dans une <strong>VM</strong> (guest) dédiée, pas sur le nœud hyperviseur de production, sauf si vous savez ce que vous faites (steal CPU, disque des VMs, port SSH custom).
+            </div>
+
+            <h2>Serveur web « nu » (Apache déjà là)</h2>
+            <ol>
+                <li>Arrêtez et désactivez Apache : <code>systemctl disable --now apache2</code> (Debian) ou <code>httpd</code> (RHEL).</li>
+                <li>Libérez 80/443 (<code>ss -tlnp | grep -E ':80|:443'</code>).</li>
+                <li>Lancez l’<a href="installer-vps.html">installateur</a>.</li>
+            </ol>
+
+            <div class="footer-nav">
+                <a href="webuzo.html">← Webuzo</a>
+                <a href="configuration.html">Configuration →</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

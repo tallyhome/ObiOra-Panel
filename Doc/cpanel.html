@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>cPanel / WHM — Doc ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Autres panneaux · cPanel / WHM</span>
+        </header>
+        <main class="content">
+            <h1>cPanel / WHM</h1>
+            <p class="lead">WHM/cPanel gère Apache ou LiteSpeed, EasyApache, MySQL et les ports 80/443. ObiOra installe son propre Nginx. Les deux ne peuvent pas être « le » serveur web du même IP en même temps.</p>
+
+            <h2>Hébergement mutualisé</h2>
+            <div class="callout danger">
+                <strong>Non supporté</strong>
+                Pas d’accès root, pas de Docker, pas de systemd, pas de sudoers. Impossible d’installer ObiOra comme un site dans « Domaines » / Softaculous.
+            </div>
+
+            <h2>VPS avec WHM (root)</h2>
+            <p>Techniquement vous avez root, mais <code>install.sh</code> va :</p>
+            <ul>
+                <li>poser un second Nginx sur 80/443 ;</li>
+                <li>entrer en conflit avec Apache/LiteSpeed de cPanel ;</li>
+                <li>modifier le pare-feu et les paquets PHP du système.</li>
+            </ul>
+            <p>Résultat typique : sites cPanel inaccessibles, ou panel ObiOra qui ne démarre pas.</p>
+
+            <h2>Scénario A — VPS ObiOra séparé <span class="badge">recommandé</span></h2>
+            <ol>
+                <li>Gardez cPanel pour l’hébergement client.</li>
+                <li>Louez un second VPS (Debian/Ubuntu/Alma/Rocky).</li>
+                <li>Suivez <a href="installer-vps.html">l’installation VPS</a> avec <code>--domain panel.example.com</code>.</li>
+                <li>Créez le DNS du sous-domaine vers la <strong>nouvelle</strong> IP (pas l’IP cPanel).</li>
+            </ol>
+
+            <h2>Scénario B — Reverse proxy depuis cPanel</h2>
+            <p>ObiOra tourne sur le VPS dédié. cPanel ne fait que publier un nom.</p>
+            <ol>
+                <li>Dans WHM/cPanel, créez le sous-domaine <code>panel.example.com</code> (zone DNS uniquement, ou un proxy si vous savez le faire).</li>
+                <li>Le plus simple : un enregistrement <strong>A</strong> vers l’IP du VPS ObiOra. Aucun fichier dans <code>public_html</code>.</li>
+                <li>Si vous tenez à un proxy Apache sur cPanel vers <code>http://IP_OBIORA:80</code>, utilisez un VirtualHost avec <code>ProxyPass</code> — c’est de l’admin Apache avancée, hors installateur ObiOra.</li>
+            </ol>
+<pre><code># Exemple d’enregistrement DNS (chez le registrar ou dans Zone Editor)
+panel.example.com.   A    203.0.113.10</code></pre>
+
+            <h2>Scénario C — Remplacer cPanel par ObiOra</h2>
+            <ol>
+                <li>Sauvegarde complète (comptes, mails, bases).</li>
+                <li>Réinstall OS propre, ou désinstallation cPanel selon la doc cPanel (longue, risquée).</li>
+                <li>Puis <a href="installer-vps.html">installateur ObiOra</a>.</li>
+            </ol>
+            <p>ObiOra n’importe pas les comptes cPanel. Les sites devront être recréés (module Sites, DNS, SSL).</p>
+
+            <h2>Ce qu’il ne faut pas faire</h2>
+            <ul>
+                <li>Pointer le document root cPanel vers <code>/opt/obiora-panel/public</code> tout en laissant EasyApache gérer PHP — les files d’attente et Docker ne suivront pas.</li>
+                <li>Installer ObiOra dans un sous-dossier <code>public_html/obiora</code>.</li>
+                <li>Utiliser « Setup Laravel » / Softaculous Laravel : stack incomplète.</li>
+            </ul>
+
+            <div class="callout info">
+                <strong>phpMyAdmin « style cPanel »</strong>
+                Une fois ObiOra installé <em>sur son VPS</em>, le module Bases de données propose un assistant de création BDD inspiré de cPanel, et un phpMyAdmin Docker. Ça n’a rien à voir avec l’installation <em>dans</em> cPanel.
+            </div>
+
+            <div class="footer-nav">
+                <a href="panneaux.html">← Vue d’ensemble</a>
+                <a href="webuzo.html">Webuzo →</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

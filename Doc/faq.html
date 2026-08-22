@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FAQ — Doc ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Après l’install · FAQ</span>
+        </header>
+        <main class="content">
+            <h1>Questions fréquentes</h1>
+
+            <h2>Puis-je installer ObiOra dans cPanel comme WordPress ?</h2>
+            <p>Non. Il faut un VPS/dédié root. Voir <a href="cpanel.html">cPanel</a>.</p>
+
+            <h2>Le one-liner dit que le port 80 est utilisé</h2>
+            <p>Un Apache, Caddy, Traefik ou un panel occupe déjà HTTP. Identifiez le process : <code>ss -tlnp | grep :80</code>. Soit vous le libérez, soit vous installez ObiOra ailleurs.</p>
+
+            <h2>Page blanche ou 502 après install</h2>
+            <ul>
+                <li><code>systemctl status nginx php8.3-fpm obiora-queue</code></li>
+                <li>Logs : <code>/var/log/nginx/</code>, <code>/opt/obiora-panel/storage/logs/laravel.log</code></li>
+                <li><code>APP_DEBUG=false</code> en production ; passez-le à <code>true</code> uniquement le temps de diagnostiquer.</li>
+            </ul>
+
+            <h2>/setup affiche déjà le login</h2>
+            <p>Un utilisateur existe. Utilisez mot de passe oublié seulement s’il est configuré, ou créez un admin en CLI :</p>
+<pre><code>cd /opt/obiora-panel
+sudo -u obiora php artisan tinker</code></pre>
+            <p>(Création User + rôle <code>super-admin</code> — à faire seulement si vous êtes à l’aise avec Eloquent.)</p>
+
+            <h2>La Marketplace est lente / Docker requis</h2>
+            <p>Installez Docker via le menu Docker. Les statuts des conteneurs se chargent après le premier affichage de la page.</p>
+
+            <h2>Comment mettre à jour ?</h2>
+            <p>Menu <strong>Licence &amp; MAJ</strong> → vérifier → appliquer. Le panel gère git, Composer, migrations et assets. Évitez un <code>git pull</code> manuel sauf récupération d’urgence.</p>
+
+            <h2>ObiOra remplace-t-il cPanel pour l’hébergement mutualisé ?</h2>
+            <p>Non : pas de comptes clients cPanel, webmail, etc. ObiOra cible un admin qui gère un ou plusieurs serveurs Linux (seedbox, apps Docker, quelques sites, monitoring).</p>
+
+            <h2>Licence propriétaire</h2>
+            <p>Le code est propriétaire (fichier <code>LICENSE</code> du dépôt). L’usage dépend de votre contrat / clé AdminLicence.</p>
+
+            <h2>Où est le code source de cette doc ?</h2>
+            <p>Dossier <code>Doc/</code> du dépôt GitHub. Fichiers HTML statiques : ouvrez <code>index.html</code> sans serveur, ou servez le dossier en HTTP.</p>
+
+            <div class="footer-nav">
+                <a href="utilisation.html">← Utilisation</a>
+                <a href="index.html">Accueil</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

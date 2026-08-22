@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Webuzo — Doc ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Autres panneaux · Webuzo</span>
+        </header>
+        <main class="content">
+            <h1>Webuzo</h1>
+            <p class="lead">Webuzo (et Softaculous) installe Apache/Nginx, MySQL, PHP et des apps en un clic. C’est le même type de conflit qu’avec cPanel : un seul processus peut écouter 80/443.</p>
+
+            <h2>Hébergement Webuzo partagé</h2>
+            <div class="callout danger">
+                <strong>Non supporté</strong>
+                Compte utilisateur sans root = pas d’ObiOra. L’app « Laravel » du catalogue Softaculous n’est pas ObiOra Panel.
+            </div>
+
+            <h2>VPS avec Webuzo (root)</h2>
+            <p><code>install/install.sh</code> installera Nginx système, PHP 8.3-FPM et MariaDB. Webuzo a déjà sa pile. Conséquences fréquentes :</p>
+            <ul>
+                <li>sites Webuzo down ;</li>
+                <li>deux MySQL/MariaDB ;</li>
+                <li>pare-feu Webuzo vs UFW/firewalld ObiOra.</li>
+            </ul>
+
+            <h2>Marche à suivre</h2>
+            <h3>A. Deux serveurs <span class="badge">recommandé</span></h3>
+            <p>Webuzo reste sur le VPS sites. ObiOra sur un VPS Debian/Ubuntu/Alma/Rocky dédié. DNS <code>panel.example.com</code> → IP ObiOra. Voir <a href="installer-vps.html">installation VPS</a>.</p>
+
+            <h3>B. DNS seulement</h3>
+            <p>Dans la zone DNS Webuzo / registrar : enregistrement A du sous-domaine panel vers le VPS ObiOra. Aucune app Softaculous à installer.</p>
+<pre><code>panel.example.com    A    IP_DU_VPS_OBIORA</code></pre>
+
+            <h3>C. Remplacer Webuzo</h3>
+            <p>Sauvegarde, OS neuf, puis installateur ObiOra. Les apps Softaculous (WordPress, etc.) ne sont pas migrées automatiquement : recréez-les via le module Sites ou le Marketplace ObiOra selon le cas.</p>
+
+            <h2>Si vous insistez pour un même serveur</h2>
+            <p>Ce n’est <strong>pas</strong> un mode supporté. Il faudrait au minimum :</p>
+            <ul>
+                <li>changer le port HTTP de Webuzo ;</li>
+                <li>empêcher ObiOra d’occuper 80/443 (l’installateur ne propose pas cette option) ;</li>
+                <li>écrire à la main un reverse proxy.</li>
+            </ul>
+            <p>Le coût de maintenance dépasse largement celui d’un petit VPS séparé.</p>
+
+            <div class="footer-nav">
+                <a href="cpanel.html">← cPanel</a>
+                <a href="autres-panels.html">Plesk, DirectAdmin… →</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

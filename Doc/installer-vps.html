@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Installation VPS — Doc ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Installer · VPS / dédié</span>
+        </header>
+        <main class="content">
+            <p><span class="badge">Recommandé</span></p>
+            <h1>Installer sur un serveur web vierge</h1>
+            <p class="lead">Méthode officielle : un VPS ou dédié sans autre panneau. L’installateur configure Nginx, PHP, MariaDB, Redis, systemd et le firewall.</p>
+
+            <h2>1. Connexion root</h2>
+<pre><code>ssh root@VOTRE_IP
+sudo -i   # si vous n’êtes pas déjà root</code></pre>
+
+            <h2>2. One-liner</h2>
+<pre><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/tallyhome/ObiOra-Panel/main/install/install.sh)</code></pre>
+            <p>Journal : <code>/var/log/obiora-install.log</code>.</p>
+
+            <h2>3. Installation avec domaine et SSL</h2>
+<pre><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/tallyhome/ObiOra-Panel/main/install/install.sh) \
+  --domain panel.example.com \
+  --email admin@example.com</code></pre>
+            <p>Le DNS du domaine doit déjà pointer vers le serveur <em>avant</em> Let’s Encrypt.</p>
+
+            <h2>Options</h2>
+            <table>
+                <thead><tr><th>Option</th><th>Effet</th></tr></thead>
+                <tbody>
+                    <tr><td><code>--domain</code></td><td>Nom d’hôte du panel (vhost Nginx + SSL si e-mail fourni)</td></tr>
+                    <tr><td><code>--email</code></td><td>E-mail Let’s Encrypt</td></tr>
+                    <tr><td><code>--docker</code></td><td>Installer Docker (déjà activé par défaut)</td></tr>
+                    <tr><td><code>--ftp</code></td><td>Installer vsftpd</td></tr>
+                    <tr><td><code>--tag v4.0.32</code></td><td>Version Git précise (sinon branche <code>main</code>)</td></tr>
+                    <tr><td><code>--dir /opt/obiora-panel</code></td><td>Dossier d’installation</td></tr>
+                    <tr><td><code>--mode standard</code> ou <code>full</code></td><td>Sans questions ; <code>full</code> met aussi à jour le système</td></tr>
+                    <tr><td><code>--no-prompt</code></td><td>Mode standard sans questions</td></tr>
+                    <tr><td><code>--host-profile</code></td><td><code>auto</code> | <code>bare_metal</code> | <code>virtualizor</code> | <code>proxmox</code> | <code>solusvm</code> | <code>custom</code></td></tr>
+                </tbody>
+            </table>
+
+            <h2>Ce que fait le script (12 étapes)</h2>
+            <ol>
+                <li>Vérification OS, RAM, disque, ports</li>
+                <li>Paquets : Nginx, PHP 8.3, MariaDB, Redis, Composer, Git, Node, Certbot, Fail2Ban…</li>
+                <li>Utilisateur système <code>obiora</code></li>
+                <li>Base <code>obiora_panel</code> — identifiants dans <code>/root/.obiora_db_credentials</code></li>
+                <li>Clone GitHub</li>
+                <li>Composer, NPM, migrations, seed</li>
+                <li>Virtual host Nginx</li>
+                <li>SSL Let’s Encrypt si domaine + e-mail</li>
+                <li>Services <code>obiora-queue</code>, <code>obiora-scheduler.timer</code>, agent</li>
+                <li>Reverb (opt-in, souvent inactif)</li>
+                <li>Sudoers, helper de MAJ, pare-feu</li>
+                <li>Vérification HTTP</li>
+            </ol>
+
+            <h2>4. Premier compte administrateur</h2>
+            <p>À la fin, ouvrez <code>https://votre-domaine/setup</code> (ou <code>http://IP/setup</code>). Créez le premier utilisateur : il reçoit le rôle <strong>super-admin</strong>. Ensuite vous êtes redirigé vers le dashboard.</p>
+
+            <div class="callout warn">
+                <strong>Identifiants base de données</strong>
+                Conservez <code>/root/.obiora_db_credentials</code>. Ne commitez jamais ce fichier ni le <code>.env</code>.
+            </div>
+
+            <h2>Services systemd</h2>
+            <table>
+                <thead><tr><th>Unité</th><th>Rôle</th></tr></thead>
+                <tbody>
+                    <tr><td><code>obiora-queue</code></td><td>Jobs Laravel (install apps, MAJ panel…)</td></tr>
+                    <tr><td><code>obiora-scheduler.timer</code></td><td>Cron Laravel (check MAJ 4×/jour, monitoring…)</td></tr>
+                    <tr><td><code>nginx</code> + PHP-FPM</td><td>Interface web</td></tr>
+                    <tr><td><code>obiora-agent</code></td><td>Agent local / multi-serveurs</td></tr>
+                </tbody>
+            </table>
+
+            <h2>Désinstallation</h2>
+<pre><code>bash /opt/obiora-panel/install/uninstall.sh</code></pre>
+
+            <div class="footer-nav">
+                <a href="prerequis.html">← Prérequis</a>
+                <a href="panneaux.html">Autres panneaux →</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

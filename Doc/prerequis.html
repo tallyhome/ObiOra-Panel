@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Prérequis — Doc ObiOra Panel</title>
+    <link rel="stylesheet" href="assets/doc.css">
+</head>
+<body>
+<div class="overlay" id="overlay"></div>
+<div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main-wrap">
+        <header class="topbar">
+            <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+            <span class="crumb">Installer · Prérequis</span>
+        </header>
+        <main class="content">
+            <h1>Prérequis</h1>
+            <p class="lead">Vérifiez ces points avant de lancer l’installateur. Sans root et sans ports 80/443 libres, l’installation officielle échoue ou casse un panel déjà présent.</p>
+
+            <h2>Système d’exploitation</h2>
+            <table>
+                <thead><tr><th>Famille</th><th>Versions</th></tr></thead>
+                <tbody>
+                    <tr><td>Debian</td><td>11, 12</td></tr>
+                    <tr><td>Ubuntu</td><td>20.04, 22.04, 24.04</td></tr>
+                    <tr><td>AlmaLinux</td><td>8, 9, 10</td></tr>
+                    <tr><td>Rocky Linux</td><td>8, 9, 10</td></tr>
+                </tbody>
+            </table>
+            <p>Architectures : <code>x86_64</code> et <code>aarch64</code>. Windows, macOS et l’hébergement mutualisé ne sont pas des cibles d’install production.</p>
+
+            <h2>Matériel</h2>
+            <table>
+                <thead><tr><th>Ressource</th><th>Minimum</th><th>Confortable</th></tr></thead>
+                <tbody>
+                    <tr><td>RAM</td><td>1 Go (avertissement en dessous)</td><td>2 Go et plus (Docker + apps)</td></tr>
+                    <tr><td>Disque libre sur <code>/</code></td><td>10 Go</td><td>40 Go+ si Plex / Nextcloud</td></tr>
+                    <tr><td>CPU</td><td>1 vCPU</td><td>2 vCPU</td></tr>
+                </tbody>
+            </table>
+
+            <h2>Accès et réseau</h2>
+            <ul>
+                <li>Connexion <strong>root</strong> (ou <code>sudo -i</code>).</li>
+                <li>DNS A (et AAAA si IPv6) vers l’IP du serveur si vous voulez du HTTPS Let’s Encrypt.</li>
+                <li>Ports <strong>80</strong> et <strong>443</strong> libres — l’installateur pose son propre Nginx.</li>
+                <li>Port SSH (22 par défaut, souvent 2212 sur un nœud Virtualizor).</li>
+                <li>Sortie HTTPS vers GitHub (clone, Composer, tags de MAJ).</li>
+            </ul>
+
+            <div class="callout danger">
+                <strong>Ne lancez pas l’installateur si…</strong>
+                cPanel, Webuzo, Plesk, DirectAdmin, CyberPanel, Hestia ou Apache/LiteSpeed écoutent déjà 80/443.
+                Voir <a href="panneaux.html">Autres panneaux</a>.
+            </div>
+
+            <h2>Outils déjà attendus</h2>
+            <p>Le script installe ce qui manque. Il a besoin au minimum de pouvoir installer des paquets (<code>apt</code> ou <code>dnf</code>) et d’accéder à <code>systemctl</code>.</p>
+
+            <h2>Ce qui n’est pas un prérequis</h2>
+            <ul>
+                <li>Pas besoin de cPanel, Softaculous ou « Application Laravel » dans un panel tiers.</li>
+                <li>Pas besoin de Node/Composer en amont : l’installateur les pose.</li>
+                <li>Reverb (temps réel WebSocket) est optionnel et désactivé par défaut.</li>
+            </ul>
+
+            <div class="footer-nav">
+                <a href="index.html">← Accueil</a>
+                <a href="installer-vps.html">Installation VPS →</a>
+            </div>
+        </main>
+    </div>
+</div>
+<script src="assets/doc.js"></script>
+</body>
+</html>

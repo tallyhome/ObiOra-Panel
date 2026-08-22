@@ -116,6 +116,8 @@ php artisan serve
 
 ## Documentation
 
+**Manuel utilisateur (HTML)** : ouvrez [`Doc/index.html`](Doc/index.html) — installation VPS, cPanel, Webuzo, autres panels, configuration et utilisation.
+
 - [Architecture Phase 1](docs/architecture/PHASE-1.md)
 - [Installation Phase 2](docs/architecture/PHASE-2.md)
 - [Dashboard & Multi-serveurs Phase 3](docs/architecture/PHASE-3.md)
