@@ -4,6 +4,14 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.34 - 2026-08-29
+
+### Monitoring fiche / 30j + Licence & MAJ anti-500
+
+- **Fiche serveur** : plus de chargement de tous les pings 90j ni du 30j de chaque moniteur (timeout / HTTP 500). SLA via `COUNT` SQL ; rapport Doctor sans JSON géant
+- **Moniteur** : preset 30j sans `JSON_EXTRACT` sur tout l’historique ; cache 45 s ; « Derniers checks » sans hydrater le JSON complet
+- **Licence & MAJ** : plus de `update-recover.sh` dans la requête web ; `wire:init` ne refetch pas si le cache existe ; exceptions capturées (plus de popup Livewire 500)
+
 ## v4.0.33 - 2026-08-22
 
 ### Documentation utilisateur + visuels Promo

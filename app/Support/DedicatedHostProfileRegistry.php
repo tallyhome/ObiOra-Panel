@@ -148,7 +148,12 @@ final class DedicatedHostProfileRegistry
 
     public static function labelFor(Server $server): string
     {
-        return self::definition(self::resolve($server))['label']
-            ?? self::resolve($server)->label();
+        $def = self::definition(self::resolve($server));
+
+        if (is_array($def) && isset($def['label']) && is_string($def['label'])) {
+            return $def['label'];
+        }
+
+        return self::resolve($server)->label();
     }
 }

@@ -12,7 +12,7 @@ final class UpdateRecovery
     /**
      * Marque comme échouées les MAJ bloquées (worker tué, timeout, cache incohérent).
      */
-    public function recoverStale(int $maxAgeMinutes = 20): int
+    public function recoverStale(int $maxAgeMinutes = 20, bool $repairHttp = true): int
     {
         if ($maxAgeMinutes <= 0) {
             return 0;
@@ -54,7 +54,7 @@ final class UpdateRecovery
             ]);
         }
 
-        if ($stale->isNotEmpty()) {
+        if ($stale->isNotEmpty() && $repairHttp) {
             $this->recoverPanelHttp();
         }
 

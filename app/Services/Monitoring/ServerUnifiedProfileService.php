@@ -11,6 +11,9 @@ use App\Models\MonitoringIncident;
 use App\Models\Server;
 use App\Support\DedicatedHostProfileRegistry;
 use App\Support\UserTimezone;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 final class ServerUnifiedProfileService
 {
@@ -19,7 +22,10 @@ final class ServerUnifiedProfileService
      */
     public function profile(Server $server): array
     {
-        $report = $server->latestDiagnosticReport;
+        $report = DiagnosticReport::query()
+            ->where('server_id', $server->id)
+            ->orderByDesc('generated_at')
+            ->first(['id', 'score', 'status', 'generated_at', 'critical_findings']);
         $openIncidents = MonitoringIncident::query()
             ->where('resource_type', 'server')
             ->where('resource_id', $server->id)
@@ -45,15 +51,21 @@ final class ServerUnifiedProfileService
             ])
             ->all();
 
-        $lastCrash = CrashAnalyzerEvent::query()
-            ->where('server_id', $server->id)
-            ->orderByDesc('detected_at')
-            ->first();
+        $lastCrash = null;
+        if (Schema::hasTable('crash_analyzer_events')) {
+            $lastCrash = CrashAnalyzerEvent::query()
+                ->where('server_id', $server->id)
+                ->orderByDesc('detected_at')
+                ->first(['id', 'event_type', 'severity', 'detected_at', 'title']);
+        }
 
-        $crashHunterOpen = CrashHunterIncident::query()
-            ->where('server_id', $server->id)
-            ->whereNull('ended_at')
-            ->count();
+        $crashHunterOpen = 0;
+        if (Schema::hasTable('crash_hunter_incidents')) {
+            $crashHunterOpen = CrashHunterIncident::query()
+                ->where('server_id', $server->id)
+                ->whereNull('ended_at')
+                ->count();
+        }
 
         return [
             'server' => [
@@ -93,12 +105,27 @@ final class ServerUnifiedProfileService
      */
     public function actionLinks(Server $server): array
     {
-        $links = [
-            ['label' => 'Métriques', 'route' => route('monitoring.servers.metrics', $server)],
-            ['label' => 'Doctor', 'route' => route('doctor.index', ['server' => $server->id])],
-            ['label' => 'Crash Analyzer', 'route' => route('crash-analyzer.index', ['server' => $server->id])],
-            ['label' => 'Flotte avancée', 'route' => route('monitoring.fleet')],
+        $candidates = [
+            ['label' => 'Métriques', 'name' => 'monitoring.servers.metrics', 'params' => [$server]],
+            ['label' => 'Doctor', 'name' => 'doctor.index', 'params' => ['server' => $server->id]],
+            ['label' => 'Crash Analyzer', 'name' => 'crash-analyzer.index', 'params' => ['server' => $server->id]],
+            ['label' => 'Flotte avancée', 'name' => 'monitoring.fleet', 'params' => []],
         ];
+
+        $links = [];
+        foreach ($candidates as $candidate) {
+            try {
+                $links[] = [
+                    'label' => $candidate['label'],
+                    'route' => route($candidate['name'], $candidate['params']),
+                ];
+            } catch (Throwable $e) {
+                Log::warning('Lien fiche serveur ignoré', [
+                    'route' => $candidate['name'],
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
 
         foreach (DedicatedHostProfileRegistry::panelLinks($server) as $extra) {
             $links[] = $extra;
@@ -242,13 +269,13 @@ final class ServerUnifiedProfileService
             ];
         }
 
-        $json = $report->report_json ?? [];
+        $critical = $report->critical_findings ?? [];
 
         return [
             'score' => $report->score,
             'status' => $report->status,
             'generated_at' => UserTimezone::format($report->generated_at, 'd/m/Y H:i:s'),
-            'critical' => count($json['critical_findings'] ?? []),
+            'critical' => is_array($critical) ? count($critical) : 0,
         ];
     }
 }

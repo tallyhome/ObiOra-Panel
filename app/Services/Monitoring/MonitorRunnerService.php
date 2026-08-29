@@ -297,9 +297,10 @@ final class MonitorRunnerService
         ];
 
         $driver = DB::connection()->getDriverName();
+        $includeTimings = $from->diffInHours($to) <= 26;
 
         if (in_array($driver, ['mysql', 'mariadb'], true)) {
-            $row = DB::table('monitor_checks')
+            $query = DB::table('monitor_checks')
                 ->where('monitor_id', $monitor->id)
                 ->where('checked_at', '>=', $from)
                 ->where('checked_at', '<=', $to)
@@ -307,11 +308,21 @@ final class MonitorRunnerService
                 ->selectRaw("SUM(CASE WHEN status = 'up' THEN 1 ELSE 0 END) as up_count")
                 ->selectRaw('AVG(response_ms) as avg_ms')
                 ->selectRaw('MIN(response_ms) as min_ms')
-                ->selectRaw('MAX(response_ms) as max_ms')
-                ->selectRaw("AVG(CAST(JSON_UNQUOTE(JSON_EXTRACT(metrics, '$.dns_ms')) AS DECIMAL(12,2))) as avg_dns_ms")
-                ->selectRaw("AVG(CAST(JSON_UNQUOTE(JSON_EXTRACT(metrics, '$.tcp_connect_ms')) AS DECIMAL(12,2))) as avg_tcp_ms")
-                ->selectRaw("AVG(CAST(JSON_UNQUOTE(JSON_EXTRACT(metrics, '$.ttfb_ms')) AS DECIMAL(12,2))) as avg_ttfb_ms")
-                ->first();
+                ->selectRaw('MAX(response_ms) as max_ms');
+
+            if ($includeTimings) {
+                $query
+                    ->selectRaw("AVG(CAST(JSON_UNQUOTE(JSON_EXTRACT(metrics, '$.dns_ms')) AS DECIMAL(12,2))) as avg_dns_ms")
+                    ->selectRaw("AVG(CAST(JSON_UNQUOTE(JSON_EXTRACT(metrics, '$.tcp_connect_ms')) AS DECIMAL(12,2))) as avg_tcp_ms")
+                    ->selectRaw("AVG(CAST(JSON_UNQUOTE(JSON_EXTRACT(metrics, '$.ttfb_ms')) AS DECIMAL(12,2))) as avg_ttfb_ms");
+            } else {
+                $query
+                    ->selectRaw('NULL as avg_dns_ms')
+                    ->selectRaw('NULL as avg_tcp_ms')
+                    ->selectRaw('NULL as avg_ttfb_ms');
+            }
+
+            $row = $query->first();
 
             $total = (int) ($row->checks_total ?? 0);
 
@@ -352,7 +363,9 @@ final class MonitorRunnerService
         }
 
         $up = (int) ($base->up_count ?? 0);
-        $metricAvgs = $this->averageMetricFieldsSqlite($monitor, $from, $to);
+        $metricAvgs = $includeTimings
+            ? $this->averageMetricFieldsSqlite($monitor, $from, $to)
+            : ['dns' => null, 'tcp' => null, 'ttfb' => null];
 
         return [
             'uptime_percent' => round(($up / $total) * 100, 2),

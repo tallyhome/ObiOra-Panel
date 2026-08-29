@@ -7,9 +7,9 @@ namespace App\Services\Monitoring;
 use App\Models\Monitor;
 use App\Models\MonitoringIncident;
 use App\Models\Server;
-use App\Models\ServerPingSample;
 use App\Support\UserTimezone;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 final class MonitoringSlaService
 {
@@ -21,18 +21,36 @@ final class MonitoringSlaService
     {
         $since = now()->subDays($days);
 
-        $samples = ServerPingSample::query()
+        $row = DB::table('server_ping_samples')
             ->where('server_id', $server->id)
             ->where('sampled_at', '>=', $since)
-            ->get();
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw('SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as ok')
+            ->first();
 
-        if ($samples->isEmpty()) {
+        $total = (int) ($row->total ?? 0);
+
+        if ($total === 0) {
             return in_array($server->status->value, ['online', 'degraded'], true) ? 100.0 : 0.0;
         }
 
-        $ok = $samples->where('success', true)->count();
+        return round(((int) ($row->ok ?? 0) / $total) * 100, 2);
+    }
 
-        return round(($ok / $samples->count()) * 100, 2);
+    /**
+     * Cartes fiche serveur — sans charger les pings ni le 30j de chaque moniteur.
+     *
+     * @return array{uptime: array{30d: float, 60d: float, 90d: float}}
+     */
+    public function serverUptimeSummary(Server $server): array
+    {
+        return [
+            'uptime' => [
+                '30d' => $this->serverUptimePercent($server, 30),
+                '60d' => $this->serverUptimePercent($server, 60),
+                '90d' => $this->serverUptimePercent($server, 90),
+            ],
+        ];
     }
 
     public function monitorUptimePercent(Monitor $monitor, int $days = 30): float

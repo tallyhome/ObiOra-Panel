@@ -57,10 +57,29 @@ final class UpdateManager
             return $this->offlineSnapshot();
         }
 
-        $status = $this->performRemoteCheck();
-        Cache::put(self::STATUS_CACHE_KEY, $status, now()->addHours(self::STATUS_CACHE_HOURS));
+        try {
+            $status = $this->performRemoteCheck();
+            Cache::put(self::STATUS_CACHE_KEY, $status, now()->addHours(self::STATUS_CACHE_HOURS));
 
-        return $status;
+            return $status;
+        } catch (\Throwable $e) {
+            Log::warning('Check MAJ — exception, fallback cache/offline', [
+                'message' => $e->getMessage(),
+            ]);
+
+            $cached = Cache::get(self::STATUS_CACHE_KEY);
+            if (is_array($cached)) {
+                $status = $this->reconcileCachedStatus($cached);
+                $status['error'] = $status['error'] ?? 'Vérification MAJ interrompue : '.$e->getMessage();
+
+                return $status;
+            }
+
+            $offline = $this->offlineSnapshot();
+            $offline['error'] = 'Vérification MAJ indisponible : '.$e->getMessage();
+
+            return $offline;
+        }
     }
 
     /**
@@ -189,7 +208,7 @@ final class UpdateManager
         $baseUrl = rtrim((string) config('obiora.github.api_url'), '/');
 
         try {
-            $response = Http::timeout(20)
+            $response = Http::timeout(10)
                 ->withHeaders([
                     'Accept' => 'application/vnd.github+json',
                     'User-Agent' => 'ObiOra-Panel/'.$current,
@@ -264,7 +283,7 @@ final class UpdateManager
     private function fetchLatestFromReleasesList(string $repository, string $baseUrl, int $previousStatus): array
     {
         try {
-            $response = Http::timeout(20)
+            $response = Http::timeout(10)
                 ->withHeaders([
                     'Accept' => 'application/vnd.github+json',
                     'User-Agent' => 'ObiOra-Panel/'.$this->installedVersion->current(),
@@ -375,7 +394,7 @@ final class UpdateManager
     private function fetchLatestTag(string $repository, string $baseUrl): ?string
     {
         try {
-            $response = Http::timeout(20)
+            $response = Http::timeout(10)
                 ->withHeaders([
                     'Accept' => 'application/vnd.github+json',
                     'User-Agent' => 'ObiOra-Panel/'.$this->installedVersion->current(),

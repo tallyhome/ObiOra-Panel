@@ -47,6 +47,26 @@ final class MonitoringPhase7CompletionTest extends TestCase
         $this->assertArrayHasKey('30d', $report['uptime']);
     }
 
+    public function test_server_uptime_summary_uses_sql_counts(): void
+    {
+        $server = Server::factory()->create(['status' => 'online']);
+
+        foreach ([true, true, false] as $i => $ok) {
+            \App\Models\ServerPingSample::query()->create([
+                'server_id' => $server->id,
+                'latency_ms' => 12,
+                'success' => $ok,
+                'method' => 'icmp',
+                'sampled_at' => now()->subMinutes($i + 1),
+            ]);
+        }
+
+        $summary = app(MonitoringSlaService::class)->serverUptimeSummary($server);
+
+        $this->assertSame(66.67, $summary['uptime']['30d']);
+        $this->assertArrayHasKey('90d', $summary['uptime']);
+    }
+
     public function test_alert_intelligence_merges_duplicate_incidents(): void
     {
         $server = Server::factory()->create();

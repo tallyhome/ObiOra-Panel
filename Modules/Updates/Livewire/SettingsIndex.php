@@ -70,7 +70,11 @@ final class SettingsIndex extends Component
         SystemMaintenance $systemMaintenance,
         UpdateRecovery $updateRecovery,
     ): void {
-        $updateRecovery->recoverStale(20);
+        try {
+            $updateRecovery->recoverStale(20, repairHttp: false);
+        } catch (\Throwable) {
+            // ne jamais bloquer Licence & MAJ
+        }
 
         try {
             Artisan::call('up');
@@ -87,8 +91,18 @@ final class SettingsIndex extends Component
 
     public function refreshUpdateCheck(UpdateManager $updateManager): void
     {
-        $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: true));
-        $this->setUpdateFeedback();
+        try {
+            $fresh = ! \Illuminate\Support\Facades\Cache::has(UpdateManager::STATUS_CACHE_KEY);
+            $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: $fresh));
+            $this->setUpdateFeedback();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Licence MAJ — refreshUpdateCheck', [
+                'message' => $e->getMessage(),
+            ]);
+            $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: false));
+            $this->updateSuccess = false;
+            $this->updateMessage = 'Vérification automatique indisponible. Cliquez sur « Vérifier ».';
+        }
     }
 
     public function activateLicense(LicenseService $licenseService): void
@@ -113,8 +127,20 @@ final class SettingsIndex extends Component
 
     public function checkUpdates(UpdateManager $updateManager): void
     {
-        $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: true));
-        $this->setUpdateFeedback();
+        try {
+            $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: true));
+            $this->setUpdateFeedback();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Licence MAJ — checkUpdates', [
+                'message' => $e->getMessage(),
+            ]);
+            $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: false));
+            $this->updateSuccess = false;
+            $this->updateMessage = 'Vérification MAJ indisponible : '.$e->getMessage();
+            $this->dispatch('notify', type: 'danger', message: $this->updateMessage);
+
+            return;
+        }
 
         $type = ($this->updateInfo['available'] ?? false)
             ? 'warning'
@@ -131,7 +157,15 @@ final class SettingsIndex extends Component
             return;
         }
 
-        $result = $panelUpdater->queueUpdate();
+        try {
+            $result = $panelUpdater->queueUpdate();
+        } catch (\Throwable $e) {
+            $this->updateSuccess = false;
+            $this->updateMessage = 'Impossible de lancer la mise à jour : '.$e->getMessage();
+            $this->dispatch('notify', type: 'danger', message: $this->updateMessage);
+
+            return;
+        }
 
         $this->updateSuccess = $result['success'];
         $this->updateMessage = $result['message'];
@@ -162,7 +196,11 @@ final class SettingsIndex extends Component
         if ($history === null || in_array($history->status, ['completed', 'failed'], true)) {
             $this->updateRunning = false;
             $this->pendingHistoryId = null;
-            $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: true));
+            try {
+                $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: true));
+            } catch (\Throwable) {
+                $this->applyUpdateInfo($updateManager->checkForUpdates(fresh: false));
+            }
 
             if ($history === null) {
                 $this->setUpdateFeedback();
@@ -443,22 +481,41 @@ final class SettingsIndex extends Component
         $this->updateInfo = $info;
 
         $checkedAt = $info['checked_at'] ?? null;
-        $this->lastCheckedAt = is_string($checkedAt) && $checkedAt !== ''
-            ? \Illuminate\Support\Carbon::parse($checkedAt)->format('d/m/Y H:i:s')
-            : null;
+        $this->lastCheckedAt = null;
+        if (is_string($checkedAt) && $checkedAt !== '') {
+            try {
+                $this->lastCheckedAt = \Illuminate\Support\Carbon::parse($checkedAt)->format('d/m/Y H:i:s');
+            } catch (\Throwable) {
+                $this->lastCheckedAt = $checkedAt;
+            }
+        }
     }
 
     public function render(SystemMaintenance $systemMaintenance, ChangelogParser $changelog)
     {
         $latestVersion = (string) ($this->updateInfo['latest'] ?? '');
-        $availableNotes = $latestVersion !== '' ? $changelog->notesForVersion($latestVersion) : null;
+        $availableNotes = null;
+        $changelogSections = [];
+
+        try {
+            $availableNotes = $latestVersion !== '' ? $changelog->notesForVersion($latestVersion) : null;
+            $changelogSections = $changelog->sections(6);
+        } catch (\Throwable) {
+            //
+        }
+
+        try {
+            $systemInfo = $systemMaintenance->detectPackageManager();
+        } catch (\Throwable) {
+            $systemInfo = ['manager' => null, 'can_update' => false, 'can_reboot' => false];
+        }
 
         return view('updates::livewire.settings-index', [
             'history' => UpdateHistory::query()->latest()->limit(10)->get(),
             'licenseEnabled' => (bool) config('license.enabled', false),
             'adminLicenceUrl' => (string) config('license.admin_licence_url'),
-            'systemInfo' => $systemMaintenance->detectPackageManager(),
-            'changelogSections' => $changelog->sections(6),
+            'systemInfo' => $systemInfo,
+            'changelogSections' => $changelogSections,
             'availableReleaseNotes' => $availableNotes,
             'isDemoAccount' => (bool) auth()->user()?->is_demo,
         ]);
