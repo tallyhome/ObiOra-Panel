@@ -38,7 +38,7 @@
         @endforeach
         <span class="small text-muted align-self-center ms-2">{{ $rangeLabel }}</span>
         <span class="small text-primary align-self-center ms-2" wire:loading wire:target="setPreset">Chargement…</span>
-        <span class="small text-muted align-self-center ms-2">dbg {{ $dbgTimings['preset'] ?? '' }} render={{ $dbgTimings['renderMs'] ?? '?' }}ms cache={{ !empty($dbgTimings['cacheHit']) ? 'hit' : 'miss' }} sqlChart={{ $dbgTimings['sql']['chart']['sqlMs'] ?? 'n/a' }} sqlStats={{ $dbgTimings['sql']['stats']['sqlMs'] ?? 'n/a' }}</span>
+        <span class="small text-muted align-self-center ms-2">dbg {{ $dbgTimings['preset'] ?? '' }} render={{ $dbgTimings['renderMs'] ?? '?' }}ms req={{ $dbgTimings['requestMs'] ?? '?' }} cache={{ !empty($dbgTimings['cacheHit']) ? 'hit' : 'miss' }} sqlChart={{ $dbgTimings['sql']['chart']['sqlMs'] ?? 'n/a' }} sqlStats={{ $dbgTimings['sql']['stats']['sqlMs'] ?? 'n/a' }}</span>
     </div>
 
     <div class="row g-3 mb-4">

@@ -110,6 +110,7 @@ final class MonitoringMonitorShow extends Component
             'stats24hMs' => round($stats24hMs, 1),
             'visitsMs' => round($visitsMs, 1),
             'renderMs' => round((microtime(true) - $t0) * 1000, 1),
+            'requestMs' => defined('LARAVEL_START') ? round((microtime(true) - LARAVEL_START) * 1000, 1) : null,
             'chartPoints' => count($page['chartSeries']['categories'] ?? []),
             'timelineSegments' => count($page['statusTimeline'] ?? []),
             'sql' => $runner->lastSqlDebug,

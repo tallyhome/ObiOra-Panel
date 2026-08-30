@@ -4,6 +4,12 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.38 - 2026-08-30
+
+### Moniteur — presets instantanés
+
+- Plus de recréation ApexCharts à chaque segment de la timeline (le serveur était déjà à ~70 ms ; le navigateur recréait le graphique des centaines de fois)
+
 ## v4.0.37 - 2026-08-30
 
 ### Moniteur — diagnostics presets (suite)
