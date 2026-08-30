@@ -1,6 +1,4 @@
 *.log
-/public/debug-6bb796.json
-/public/debug-6bb796.ndjson
 *.py[cod]
 __pycache__/
 .DS_Store

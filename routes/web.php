@@ -40,15 +40,6 @@ Route::get('/panel-health', static function () {
     return response()->json(\App\Support\PanelInfrastructure::diagnostics(true));
 })->name('panel.health');
 
-Route::get('/debug-6bb796.json', static function () {
-    $path = storage_path('logs/debug-6bb796.json');
-    if (! is_file($path)) {
-        return response()->json(['error' => 'no-log'], 404);
-    }
-
-    return response()->file($path, ['Content-Type' => 'application/json']);
-});
-
 Route::post('/logout', function () {
     Auth::logout();
     session()->invalidate();

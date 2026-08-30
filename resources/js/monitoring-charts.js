@@ -140,20 +140,6 @@ function scheduleMonitoringChartInit() {
 
     chartInitRaf = requestAnimationFrame(() => {
         chartInitRaf = 0;
-        // #region agent log
-        fetch('http://127.0.0.1:7922/ingest/c919c3b0-07b5-42a6-acdd-8d929149f77a', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '6bb796' },
-            body: JSON.stringify({
-                sessionId: '6bb796',
-                hypothesisId: 'D',
-                location: 'monitoring-charts.js:scheduleMonitoringChartInit',
-                message: 'coalesced chart init',
-                data: { href: location.href },
-                timestamp: Date.now(),
-            }),
-        }).catch(() => {});
-        // #endregion
         waitForApexAndInit(() => {
             obioraInitMonitorCharts();
             obioraInitServerMetricsCharts();

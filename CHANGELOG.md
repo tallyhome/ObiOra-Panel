@@ -4,6 +4,12 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.39 - 2026-08-30
+
+### Moniteur — retrait des diagnostics debug
+
+- Suppression de la ligne `dbg`, de la route publique de timings et des logs temporaires (le correctif presets v4.0.38 reste)
+
 ## v4.0.38 - 2026-08-30
 
 ### Moniteur — presets instantanés
