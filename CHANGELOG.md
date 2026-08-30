@@ -4,6 +4,12 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.37 - 2026-08-30
+
+### Moniteur — diagnostics presets (suite)
+
+- Les temps de chargement 3D/7D sont aussi écrits côté serveur pour analyse (le navigateur bloquait l’envoi local)
+
 ## v4.0.36 - 2026-08-30
 
 ### Moniteur — diagnostics chargement presets

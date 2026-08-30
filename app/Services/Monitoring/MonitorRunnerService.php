@@ -595,6 +595,10 @@ final class MonitorRunnerService
             'timestamp' => (int) round(microtime(true) * 1000),
         ], JSON_UNESCAPED_UNICODE);
         @file_put_contents('I:/Adev/Obiora Panel/debug-6bb796.log', $line."\n", FILE_APPEND | LOCK_EX);
+        @file_put_contents(storage_path('logs/debug-6bb796.ndjson'), $line."\n", FILE_APPEND | LOCK_EX);
+        @file_put_contents(storage_path('logs/debug-6bb796.json'), $line);
+        @file_put_contents(public_path('debug-6bb796.ndjson'), $line."\n", FILE_APPEND | LOCK_EX);
+        @file_put_contents(public_path('debug-6bb796.json'), $line);
         // #endregion
     }
 }
