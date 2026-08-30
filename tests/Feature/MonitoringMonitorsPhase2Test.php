@@ -74,4 +74,40 @@ final class MonitoringMonitorsPhase2Test extends TestCase
         $this->assertSame('up', $monitor->last_status);
         $this->assertDatabaseCount('monitor_checks', 1);
     }
+
+    public function test_monitor_show_switches_to_7d_without_error(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findByName('super-admin'));
+        $monitor = Monitor::factory()->create(['name' => 'Latency']);
+
+        Livewire::actingAs($user)
+            ->test(\Modules\Monitoring\Livewire\MonitoringMonitorShow::class, ['monitor' => $monitor])
+            ->call('setPreset', '7d')
+            ->assertSet('timePreset', '7d')
+            ->assertSee('7 jours');
+    }
+
+    public function test_recent_checks_load_independently(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findByName('super-admin'));
+        $monitor = Monitor::factory()->create();
+
+        \App\Models\MonitorCheck::query()->create([
+            'monitor_id' => $monitor->id,
+            'status' => 'up',
+            'response_ms' => 42,
+            'metrics' => [],
+            'checked_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(\Modules\Monitoring\Livewire\MonitoringMonitorRecentChecks::class, ['monitorId' => $monitor->id])
+            ->assertSet('open', false)
+            ->assertDontSee('42 ms')
+            ->call('toggle')
+            ->assertSet('open', true)
+            ->assertSee('42 ms');
+    }
 }

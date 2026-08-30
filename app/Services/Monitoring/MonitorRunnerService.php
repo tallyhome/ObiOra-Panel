@@ -141,6 +141,31 @@ final class MonitorRunnerService
     }
 
     /**
+     * Timeline Up/Down dérivée du graphique (évite un 2e scan de monitor_checks).
+     *
+     * @param  array{status_segments?: list<array{at: string, status: string}>}  $chart
+     * @return list<array{status: string, color: string, title: string}>
+     */
+    public function statusTimelineFromChart(array $chart, Carbon $from): array
+    {
+        $segments = $chart['status_segments'] ?? [];
+
+        if ($segments === []) {
+            return [$this->timelineSegment('nodata', $from, $from)];
+        }
+
+        return array_map(function (array $seg) use ($from): array {
+            $at = (string) ($seg['at'] ?? '');
+
+            return match ($seg['status'] ?? 'nodata') {
+                'up' => ['status' => 'up', 'color' => '#22c55e', 'title' => 'Up · '.$at],
+                'down' => ['status' => 'down', 'color' => '#ef4444', 'title' => 'Down · '.$at],
+                default => $this->timelineSegment('nodata', $from, $from),
+            };
+        }, $segments);
+    }
+
+    /**
      * @return list<array{status: string, color: string, title: string}>
      */
     public function statusTimelineForPeriod(Monitor $monitor, Carbon $from, Carbon $to, ?string $preset = null): array
@@ -297,7 +322,7 @@ final class MonitorRunnerService
         ];
 
         $driver = DB::connection()->getDriverName();
-        $includeTimings = $from->diffInHours($to) <= 26;
+        $includeTimings = abs((float) $from->diffInHours($to)) <= 7;
 
         if (in_array($driver, ['mysql', 'mariadb'], true)) {
             $query = DB::table('monitor_checks')
@@ -508,9 +533,9 @@ final class MonitorRunnerService
         return match (true) {
             $hours <= 6 => '1m',
             $hours <= 24 => '5m',
-            $hours <= 72 => '15m',
-            $hours <= 168 => '30m',
-            $hours <= 720 => '1h',
+            $hours <= 72 => '30m',
+            $hours <= 168 => '1h',
+            $hours <= 720 => '2h',
             $hours <= 2160 => '6h',
             default => '1d',
         };
@@ -523,6 +548,7 @@ final class MonitorRunnerService
             '15m' => 900,
             '30m' => 1800,
             '1h' => 3600,
+            '2h' => 7200,
             '6h' => 21600,
             '1d' => 86400,
             default => 60,

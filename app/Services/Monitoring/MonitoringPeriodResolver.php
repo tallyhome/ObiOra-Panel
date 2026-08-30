@@ -38,17 +38,17 @@ final class MonitoringPeriodResolver
             ],
             '3d' => [
                 'from' => $to->copy()->subDays(3),
-                'resolution' => '15m',
+                'resolution' => '30m',
                 'label' => '3 jours',
             ],
             '7d' => [
                 'from' => $to->copy()->subDays(7),
-                'resolution' => '30m',
+                'resolution' => '1h',
                 'label' => '7 jours',
             ],
             '30d', '1m' => [
                 'from' => $to->copy()->subDays(30),
-                'resolution' => '1h',
+                'resolution' => '2h',
                 'label' => '30 jours',
             ],
             '3m' => [

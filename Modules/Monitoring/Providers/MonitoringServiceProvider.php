@@ -12,6 +12,7 @@ use Modules\Monitoring\Livewire\MonitoringAlertsIndex;
 use Modules\Monitoring\Livewire\MonitoringHubIndex;
 use Modules\Monitoring\Livewire\MonitoringIncidentsIndex;
 use Modules\Monitoring\Livewire\MonitoringIndex;
+use Modules\Monitoring\Livewire\MonitoringMonitorRecentChecks;
 use Modules\Monitoring\Livewire\MonitoringMonitorShow;
 use Modules\Monitoring\Livewire\MonitoringMonitorsIndex;
 use Modules\Monitoring\Livewire\MonitoringServerMetricsIndex;
@@ -37,6 +38,7 @@ class MonitoringServiceProvider extends ServiceProvider
         Livewire::component('monitoring.server-show', MonitoringServerShow::class);
         Livewire::component('monitoring.monitors-index', MonitoringMonitorsIndex::class);
         Livewire::component('monitoring.monitor-show', MonitoringMonitorShow::class);
+        Livewire::component('monitoring.monitor-recent-checks', MonitoringMonitorRecentChecks::class);
         Livewire::component('monitoring.server-metrics-index', MonitoringServerMetricsIndex::class);
         Livewire::component('monitoring.incidents-index', MonitoringIncidentsIndex::class);
         Livewire::component('monitoring.alerts-index', MonitoringAlertsIndex::class);

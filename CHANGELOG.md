@@ -4,6 +4,14 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.35 - 2026-08-30
+
+### Moniteur — 7j / 30j et Derniers checks
+
+- **Presets longs** : buckets plus larges (7j = 1 h, 30j = 2 h), timeline dérivée du graphique (plus de 2e scan SQL), pas de `JSON_EXTRACT` au-delà de 6 h
+- **Index** : `monitor_checks (monitor_id, checked_at, status, response_ms)` pour les agrégations sans lire le JSON
+- **Derniers checks** : composant Livewire isolé (n’a plus besoin de recalculer 7j/30j), 50 lignes, colonnes statut/latence/date uniquement
+
 ## v4.0.34 - 2026-08-29
 
 ### Monitoring fiche / 30j + Licence & MAJ anti-500

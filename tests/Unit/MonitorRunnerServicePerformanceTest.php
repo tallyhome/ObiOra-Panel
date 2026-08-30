@@ -50,7 +50,7 @@ final class MonitorRunnerServicePerformanceTest extends TestCase
 
             $this->assertSame(500, $stats['checks_total']);
             $this->assertNotNull($stats['avg_ms']);
-            $this->assertSame('15m', $range['resolution']);
+            $this->assertSame('30m', $range['resolution']);
             $this->assertLessThanOrEqual(360, count($chart['categories']));
             $this->assertCount(72, $timeline);
             $this->assertLessThan(2000, $elapsedMs, 'Preset 3d moniteur doit rester rapide avec beaucoup de checks');
@@ -81,7 +81,7 @@ final class MonitorRunnerServicePerformanceTest extends TestCase
             $range = $runner->resolvePreset('30d');
             $chart = $runner->chartSeriesForPeriod($monitor, $range['from'], $range['to'], $range['resolution']);
 
-            $this->assertSame('1h', $range['resolution']);
+            $this->assertSame('2h', $range['resolution']);
             $this->assertLessThanOrEqual(360, count($chart['categories']));
             $this->assertNotEmpty($chart['categories']);
         } finally {
