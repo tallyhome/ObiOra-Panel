@@ -58,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(UnexpectedRebootDetected::class, [DispatchCrashNotifications::class, 'handleReboot']);
 
         View::composer('partials.sidebar', function ($view): void {
+            $t0 = microtime(true);
             $updateAvailable = false;
             $panelVersion = ltrim((string) config('obiora.version', '0.0.0'), 'v');
 
@@ -81,6 +82,17 @@ class AppServiceProvider extends ServiceProvider
             $view->with('stubModules', ModuleStubRegistry::infrastructure());
             $view->with('infraModules', InfrastructureModuleRegistry::implemented());
             $view->with('realtimeEnabled', \App\Support\Realtime::enabled());
+            // #region agent log
+            $line = json_encode([
+                'sessionId' => '6bb796',
+                'hypothesisId' => 'E',
+                'location' => 'AppServiceProvider.php:sidebar',
+                'message' => 'sidebar composer',
+                'data' => ['ms' => round((microtime(true) - $t0) * 1000, 1), 'route' => request()->route()?->getName()],
+                'timestamp' => (int) round(microtime(true) * 1000),
+            ], JSON_UNESCAPED_UNICODE);
+            @file_put_contents('I:/Adev/Obiora Panel/debug-6bb796.log', $line."\n", FILE_APPEND | LOCK_EX);
+            // #endregion
         });
     }
 }

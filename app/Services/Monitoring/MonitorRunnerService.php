@@ -19,6 +19,9 @@ final class MonitorRunnerService
     /** Plafond de points graphiques (réactivité Livewire / ApexCharts). */
     private const MAX_CHART_POINTS = 360;
 
+    /** @var array<string, mixed> */
+    public array $lastSqlDebug = [];
+
     public function __construct(
         private readonly MonitorProbeFactory $probes,
         private readonly MonitoringPeriodResolver $periods,
@@ -347,7 +350,18 @@ final class MonitorRunnerService
                     ->selectRaw('NULL as avg_ttfb_ms');
             }
 
+            $tSql = microtime(true);
             $row = $query->first();
+            // #region agent log
+            $this->lastSqlDebug['stats'] = [
+                'monitorId' => $monitor->id,
+                'includeTimings' => $includeTimings,
+                'sqlMs' => round((microtime(true) - $tSql) * 1000, 1),
+                'checksTotal' => (int) ($row->checks_total ?? 0),
+                'hours' => round(abs((float) $from->diffInHours($to)), 2),
+            ];
+            $this->debugMonitorLog('B', 'MonitorRunnerService.php:statsForPeriod', 'stats SQL', $this->lastSqlDebug['stats']);
+            // #endregion
 
             $total = (int) ($row->checks_total ?? 0);
 
@@ -451,6 +465,7 @@ final class MonitorRunnerService
         $driver = DB::connection()->getDriverName();
 
         if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $tSql = microtime(true);
             $rows = DB::table('monitor_checks')
                 ->selectRaw('FLOOR(UNIX_TIMESTAMP(checked_at) / ?) * ? as bucket_ts', [$bucketSeconds, $bucketSeconds])
                 ->selectRaw('AVG(response_ms) as avg_ms')
@@ -462,6 +477,16 @@ final class MonitorRunnerService
                 ->orderBy('bucket_ts')
                 ->limit(self::MAX_CHART_POINTS)
                 ->get();
+            // #region agent log
+            $this->lastSqlDebug['chart'] = [
+                'monitorId' => $monitor->id,
+                'bucketSeconds' => $bucketSeconds,
+                'sqlMs' => round((microtime(true) - $tSql) * 1000, 1),
+                'rowCount' => $rows->count(),
+                'hours' => round(abs((float) $from->diffInHours($to)), 2),
+            ];
+            $this->debugMonitorLog('A', 'MonitorRunnerService.php:loadAggregatedLatencySeries', 'chart SQL', $this->lastSqlDebug['chart']);
+            // #endregion
 
             return $rows->map(function (object $row) {
                 $row->bucket_at = Carbon::createFromTimestamp((int) $row->bucket_ts)->toDateTimeString();
@@ -553,5 +578,23 @@ final class MonitorRunnerService
             '1d' => 86400,
             default => 60,
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function debugMonitorLog(string $hypothesisId, string $location, string $message, array $data): void
+    {
+        // #region agent log
+        $line = json_encode([
+            'sessionId' => '6bb796',
+            'hypothesisId' => $hypothesisId,
+            'location' => $location,
+            'message' => $message,
+            'data' => $data,
+            'timestamp' => (int) round(microtime(true) * 1000),
+        ], JSON_UNESCAPED_UNICODE);
+        @file_put_contents('I:/Adev/Obiora Panel/debug-6bb796.log', $line."\n", FILE_APPEND | LOCK_EX);
+        // #endregion
     }
 }

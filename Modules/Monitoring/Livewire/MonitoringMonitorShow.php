@@ -38,20 +38,45 @@ final class MonitoringMonitorShow extends Component
 
     public function render(MonitorRunnerService $runner, MonitorVisitService $visits)
     {
+        $t0 = microtime(true);
         $range = $runner->resolvePreset($this->timePreset);
         $cacheTtl = now()->addSeconds(45);
         $pageKey = 'obiora:monitor_page:'.$this->monitor->id.':'.$this->timePreset;
+        $cacheHit = Cache::has($pageKey);
+        $computeMs = 0.0;
 
-        $page = Cache::remember($pageKey, $cacheTtl, function () use ($runner, $range): array {
+        $page = Cache::remember($pageKey, $cacheTtl, function () use ($runner, $range, &$computeMs): array {
+            $tCompute = microtime(true);
+            $tChart = microtime(true);
             $chart = $runner->chartSeriesForPeriod(
                 $this->monitor,
                 $range['from'],
                 $range['to'],
                 $range['resolution'] ?? null,
             );
+            $chartMs = (microtime(true) - $tChart) * 1000;
+
+            $tStats = microtime(true);
+            $stats = $runner->statsForPeriod($this->monitor, $range['from'], $range['to']);
+            $statsMs = (microtime(true) - $tStats) * 1000;
+
+            $computeMs = (microtime(true) - $tCompute) * 1000;
+
+            // #region agent log
+            $this->debugMonitorLog('A', 'MonitoringMonitorShow.php:render.compute', 'preset cache miss compute', [
+                'preset' => $this->timePreset,
+                'resolution' => $range['resolution'] ?? null,
+                'hours' => round(abs((float) $range['from']->diffInHours($range['to'])), 2),
+                'chartMs' => round($chartMs, 1),
+                'statsMs' => round($statsMs, 1),
+                'computeMs' => round($computeMs, 1),
+                'chartPoints' => count($chart['categories'] ?? []),
+                'checksTotal' => $stats['checks_total'] ?? 0,
+            ]);
+            // #endregion
 
             return [
-                'stats' => $runner->statsForPeriod($this->monitor, $range['from'], $range['to']),
+                'stats' => $stats,
                 'chartSeries' => $chart,
                 'statusTimeline' => $runner->statusTimelineFromChart($chart, $range['from']),
                 'statusTimelineAxis' => $runner->statusTimelineAxis($range['from'], $range['to'], $range['preset'] ?? $this->timePreset),
@@ -59,17 +84,40 @@ final class MonitoringMonitorShow extends Component
             ];
         });
 
+        $t24 = microtime(true);
         $range24h = $runner->resolvePreset('24h');
+        $stats24hHit = Cache::has('obiora:monitor_page:'.$this->monitor->id.':stats24h');
         $stats24h = Cache::remember(
             'obiora:monitor_page:'.$this->monitor->id.':stats24h',
             $cacheTtl,
             fn () => $runner->statsForPeriod($this->monitor, $range24h['from'], $range24h['to']),
         );
+        $stats24hMs = (microtime(true) - $t24) * 1000;
+
+        $tVisits = microtime(true);
         $visitStats = $visits->statsForMonitor($this->monitor);
+        $visitsMs = (microtime(true) - $tVisits) * 1000;
 
         if ($this->monitor->track_token === null) {
             $visits->ensureTrackToken($this->monitor);
         }
+
+        $dbgTimings = [
+            'preset' => $this->timePreset,
+            'cacheHit' => $cacheHit,
+            'stats24hHit' => $stats24hHit,
+            'computeMs' => round($computeMs, 1),
+            'stats24hMs' => round($stats24hMs, 1),
+            'visitsMs' => round($visitsMs, 1),
+            'renderMs' => round((microtime(true) - $t0) * 1000, 1),
+            'chartPoints' => count($page['chartSeries']['categories'] ?? []),
+            'timelineSegments' => count($page['statusTimeline'] ?? []),
+            'sql' => $runner->lastSqlDebug,
+        ];
+
+        // #region agent log
+        $this->debugMonitorLog('C', 'MonitoringMonitorShow.php:render.end', 'monitor show render total', $dbgTimings);
+        // #endregion
 
         return view('monitoring::livewire.monitoring-monitor-show', [
             'stats' => $page['stats'],
@@ -84,6 +132,25 @@ final class MonitoringMonitorShow extends Component
             'rangeLabel' => $page['rangeLabel'],
             'timezoneFooter' => UserTimezone::label(),
             'nowLabel' => UserTimezone::now()->format('d/m/Y H:i:s'),
+            'dbgTimings' => $dbgTimings,
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function debugMonitorLog(string $hypothesisId, string $location, string $message, array $data): void
+    {
+        // #region agent log
+        $line = json_encode([
+            'sessionId' => '6bb796',
+            'hypothesisId' => $hypothesisId,
+            'location' => $location,
+            'message' => $message,
+            'data' => $data,
+            'timestamp' => (int) round(microtime(true) * 1000),
+        ], JSON_UNESCAPED_UNICODE);
+        @file_put_contents('I:/Adev/Obiora Panel/debug-6bb796.log', $line."\n", FILE_APPEND | LOCK_EX);
+        // #endregion
     }
 }

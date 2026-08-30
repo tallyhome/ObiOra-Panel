@@ -4,6 +4,12 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.0.36 - 2026-08-30
+
+### Moniteur — diagnostics chargement presets
+
+- Mesure des temps SQL / cache / Livewire sur la fiche moniteur (3D, 7D, etc.) pour identifier le lag au changement de période
+
 ## v4.0.35 - 2026-08-30
 
 ### Moniteur — 7j / 30j et Derniers checks

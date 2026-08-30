@@ -148,4 +148,82 @@
     @livewire('monitoring.monitor-recent-checks', ['monitorId' => $monitor->id], key('recent-checks-'.$monitor->id))
 
     <p class="small text-muted mt-3 mb-0">Heures en {{ $timezoneFooter }} — {{ $nowLabel }}</p>
+    {{-- #region agent log --}}
+    <div id="obiora-dbg-monitor" class="d-none" data-dbg='@json($dbgTimings)'></div>
+    <script>
+        (function () {
+            var send = function (message, data, hypothesisId) {
+                fetch('http://127.0.0.1:7922/ingest/c919c3b0-07b5-42a6-acdd-8d929149f77a', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json', 'X-Debug-Session-Id': '6bb796'},
+                    body: JSON.stringify({
+                        sessionId: '6bb796',
+                        location: 'monitoring-monitor-show.blade.php',
+                        message: message,
+                        data: data,
+                        timestamp: Date.now(),
+                        hypothesisId: hypothesisId
+                    })
+                }).catch(function () {});
+            };
+            var sendServer = function () {
+                var el = document.getElementById('obiora-dbg-monitor');
+                if (!el) {
+                    return;
+                }
+                try {
+                    send('server timings', JSON.parse(el.getAttribute('data-dbg') || '{}'), 'C');
+                } catch (e) {}
+            };
+            sendServer();
+            if (window.__obioraDbgMonitor6bb796) {
+                return;
+            }
+            window.__obioraDbgMonitor6bb796 = true;
+            var install = function () {
+                if (!window.Livewire || !Livewire.hook) {
+                    return;
+                }
+                Livewire.hook('commit', function (opts) {
+                    var t0 = Date.now();
+                    var name = opts.component && opts.component.name ? opts.component.name : '';
+                    opts.succeed(function () {
+                        var chart = document.getElementById('monitor-response-chart');
+                        var chartLen = chart && chart.getAttribute('data-chart') ? chart.getAttribute('data-chart').length : 0;
+                        send('livewire commit done', {
+                            ms: Date.now() - t0,
+                            component: name,
+                            chartJsonBytes: chartLen,
+                            href: location.href
+                        }, 'D');
+                        sendServer();
+                    });
+                });
+            };
+            if (window.Livewire) {
+                install();
+            } else {
+                document.addEventListener('livewire:init', install);
+            }
+            send('monitor show page ready', { href: location.href, preset: @json($timePreset) }, 'D');
+            if (window.PerformanceObserver) {
+                try {
+                    var po = new PerformanceObserver(function (list) {
+                        list.getEntries().forEach(function (e) {
+                            if (String(e.name).indexOf('livewire') !== -1) {
+                                send('livewire resource', {
+                                    name: e.name,
+                                    duration: Math.round(e.duration),
+                                    transferSize: e.transferSize || 0,
+                                    encodedBodySize: e.encodedBodySize || 0
+                                }, 'D');
+                            }
+                        });
+                    });
+                    po.observe({ type: 'resource', buffered: true });
+                } catch (e) {}
+            }
+        })();
+    </script>
+    {{-- #endregion --}}
 </div>
