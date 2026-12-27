@@ -17,6 +17,7 @@ class DNSServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'dns');
         Livewire::component('dns.index', DnsIndex::class);
     }
 }

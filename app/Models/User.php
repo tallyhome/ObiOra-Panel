@@ -27,11 +27,16 @@ class User extends Authenticatable
         'demo_expires_at',
         'last_login_at',
         'email_verified_at',
+        'two_factor_secret',
+        'two_factor_confirmed_at',
+        'two_factor_recovery_codes',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     protected function casts(): array
@@ -43,7 +48,16 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'is_demo' => 'boolean',
             'demo_expires_at' => 'datetime',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'array',
         ];
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_secret !== null
+            && $this->two_factor_confirmed_at !== null;
     }
 
     public function isDemoExpired(): bool

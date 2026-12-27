@@ -4,6 +4,22 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.1.0 - 2026-12-27
+
+### Panel v4.1 — sécurité, UI métier, mail et jeux
+
+- **README** : version à jour, exemple de MAJ, modules v4.1
+- **Santé** : `/panel-health` reste HTTP 200 pour le watchdog ; diagnostic complet réservé à localhost (ou `OBIORA_HEALTH_TOKEN`)
+- **Queue** : `retry_after` 1900 s (aligné sur le job MAJ 1800 s)
+- **Sidebar mobile** : menu hamburger + overlay
+- **2FA TOTP** : RFC 6238, codes de récupération, challenge login
+- **SSL / Firewall / Nginx / PHP / Redis / Apache / FTP / DNS / Applications** : pages métier (plus de dump JSON)
+- **Virtualizor / Cluster** : liste VPS API et nœuds de flotte
+- **Backups** : planifications horaires + restauration fichiers sous `/var/www`
+- **File manager** : explorateur lié à chaque site (`/var/www` jail)
+- **Mail** : Postfix + Dovecot + OpenDKIM + webmail SnappyMail
+- **Jeux** : eggs, allocations IP:port, serveurs Docker (style Pterodactyl simplifié)
+
 ## v4.0.39 - 2026-08-30
 
 ### Moniteur — retrait des diagnostics debug

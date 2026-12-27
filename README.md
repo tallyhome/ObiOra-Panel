@@ -9,12 +9,12 @@
 </p>
 
 <p align="center">
-  <strong>Version actuelle : v4.0.24</strong>
+  <strong>Version actuelle : v4.1.0</strong>
 </p>
 
 ## Aperçu
 
-SeedBox Panel + MultiServer, monitoring VPS & sites web, hébergement, bases de données, Docker, Doctor & Suite, Crash Analyzer et Security.
+SeedBox Panel + MultiServer, monitoring VPS & sites web, hébergement, bases de données, Docker, mail (Postfix/DKIM/webmail), serveurs de jeu, Doctor & Suite, Crash Analyzer et Security.
 
 <p align="center">
   <img src="docs/assets/promo/promo-systeme-reseaux.png" alt="ObiOra — Seedbox Panel MultiServer & Infrastructure" width="900">
@@ -59,8 +59,8 @@ SeedBox Panel + MultiServer, monitoring VPS & sites web, hébergement, bases de 
 
 | Distribution | Versions |
 |---|---|
-| Debian | 11, 12 |
-| Ubuntu | 20.04, 22.04, 24.04 |
+| Debian | 12, 13 |
+| Ubuntu | 22.04, 24.04 |
 | AlmaLinux | 8, 9, 10 |
 | Rocky Linux | 8, 9, 10 |
 
@@ -76,13 +76,20 @@ Voir [docs/architecture/PHASE-2.md](docs/architecture/PHASE-2.md)
 
 ## Mise à jour serveur
 
+La voie officielle est **Licence & MAJ** dans le panel (queue + `install/update-panel.sh`). En SSH, exemple pour passer à v4.1.0 :
+
 ```bash
 cd /opt/obiora-panel
-git fetch --tags && git checkout -f v2.0.0
-bash install/update-panel.sh 0 2.0.0
-php artisan migrate --force
-npm ci && npm run build
+git fetch --tags origin
+git checkout -f v4.1.0
+bash install/update-panel.sh 0 4.1.0
 ```
+
+Ne pas `systemctl restart php-fpm` ni `systemctl restart obiora-queue` pendant la MAJ (502 Livewire / job tué). Le script utilise `reload` via `update-recover.sh`.
+
+`QUEUE_CONNECTION=database` : `DB_QUEUE_RETRY_AFTER` doit rester **≥ 1900** (job MAJ timeout 1800 s).
+
+Diagnostic : `curl -sS http://127.0.0.1/panel-health` (localhost = JSON complet ; ailleurs = statut minimal, sauf `OBIORA_HEALTH_TOKEN`).
 
 ## Développement local
 
@@ -113,6 +120,7 @@ php artisan serve
 | **11** | **v2.0.0** | **Reverb temps réel + modules stub UI + polish monitoring** |
 | **12** | **v2.0.1** | **Assistant IA + sidebar Infrastructure repliable** |
 | **13** | **v2.1.0** | **Modules métier Infrastructure, Doctor/Suite, IA enrichie** |
+| **14** | **v4.1.0** | **2FA, UI SSL/Firewall/Nginx/PHP, backups planifiés, mail, jeux** |
 
 ## Documentation
 

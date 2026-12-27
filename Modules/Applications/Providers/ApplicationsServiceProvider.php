@@ -17,6 +17,7 @@ class ApplicationsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'applications');
         Livewire::component('applications.index', ApplicationsIndex::class);
     }
 }

@@ -17,6 +17,7 @@ class NginxServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'nginx');
         Livewire::component('nginx.index', NginxIndex::class);
     }
 }

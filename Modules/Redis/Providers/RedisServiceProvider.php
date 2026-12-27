@@ -17,6 +17,7 @@ class RedisServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'redis');
         Livewire::component('redis.index', RedisIndex::class);
     }
 }

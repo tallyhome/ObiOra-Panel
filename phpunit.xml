@@ -35,5 +35,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="DB_QUEUE_RETRY_AFTER" value="1900"/>
+        <env name="REDIS_QUEUE_RETRY_AFTER" value="1900"/>
     </php>
 </phpunit>

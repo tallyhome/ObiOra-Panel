@@ -25,4 +25,14 @@ final class DnsIndex extends AbstractInfrastructurePage
     {
         return 'dns';
     }
+
+    public function render()
+    {
+        return view('dns::livewire.dns-index', [
+            'title' => $this->pageTitle(),
+            'backend' => $this->data['backend'] ?? 'none',
+            'running' => (bool) ($this->data['running'] ?? false),
+            'zones' => $this->data['zones'] ?? [],
+        ]);
+    }
 }

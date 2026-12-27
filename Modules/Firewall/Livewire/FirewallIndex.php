@@ -24,9 +24,12 @@ final class FirewallIndex extends AbstractInfrastructurePage
     {
         abort_unless(auth()->user()?->can('modules.manage'), 403);
 
-        $port = (int) $this->portNumber;
-        $result = $infra->firewallPort($this->portAction, $port);
+        $this->validate([
+            'portAction' => 'in:open,close',
+            'portNumber' => 'required|integer|min:1|max:65535',
+        ]);
 
+        $result = $infra->firewallPort($this->portAction, (int) $this->portNumber);
         $this->dispatch('notify', type: $result['success'] ? 'success' : 'danger', message: $result['message']);
         $this->refreshData($infra);
     }
@@ -39,5 +42,15 @@ final class FirewallIndex extends AbstractInfrastructurePage
     protected function infraSlug(): string
     {
         return 'firewall';
+    }
+
+    public function render()
+    {
+        return view('firewall::livewire.firewall-index', [
+            'title' => $this->pageTitle(),
+            'backend' => $this->data['backend'] ?? 'none',
+            'enabled' => (bool) ($this->data['enabled'] ?? false),
+            'rules' => $this->data['rules'] ?? [],
+        ]);
     }
 }

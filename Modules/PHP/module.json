@@ -10,6 +10,6 @@
   "routes": true,
   "slug": "php",
   "name": "PHP",
-  "default_enabled": false,
+  "default_enabled": true,
   "version": "1.0.0"
 }

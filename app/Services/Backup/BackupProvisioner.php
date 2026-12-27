@@ -8,6 +8,7 @@ use App\Enums\BackupType;
 use App\Models\Server;
 use App\Services\Core\ServerManager;
 use App\Services\System\PrivilegedScriptRunner;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 
@@ -73,6 +74,35 @@ final class BackupProvisioner
         }
 
         return $this->remoteDelete($server, $filename);
+    }
+
+    /**
+     * @return array{success: bool, path: string, output: string}
+     */
+    public function restoreFiles(Server $server, string $filename, string $destination): array
+    {
+        $filename = $this->sanitizeFilename($filename);
+        $destination = rtrim($destination, '/');
+
+        if (PHP_OS_FAMILY === 'Linux' && ! str_starts_with($destination, '/var/www')) {
+            throw new InvalidArgumentException('Destination de restauration limitée à /var/www.');
+        }
+
+        if ($this->isLocal($server)) {
+            if (PHP_OS_FAMILY !== 'Linux') {
+                return ['success' => true, 'path' => $destination, 'output' => 'OK:'.$destination.' (dev)'];
+            }
+
+            $result = $this->runScript($server, base_path('agent/scripts/backup-restore.sh'), [$filename, $destination], 600);
+
+            if (preg_match('/OK:(.+)/', $result['output'], $m)) {
+                return ['success' => true, 'path' => trim($m[1]), 'output' => $result['output']];
+            }
+
+            return ['success' => false, 'path' => '', 'output' => $result['output']];
+        }
+
+        return $this->remoteRestore($server, $filename, $destination);
     }
 
     /**
@@ -236,7 +266,7 @@ final class BackupProvisioner
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function agentRequest(Server $server, string $method, string $uri, array $payload = [], int $timeout = 120): \Illuminate\Http\Client\Response
+    private function agentRequest(Server $server, string $method, string $uri, array $payload = [], int $timeout = 120): Response
     {
         $node = $server->primaryNode;
 

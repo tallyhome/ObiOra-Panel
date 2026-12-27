@@ -1,5 +1,11 @@
 <header class="obiora-navbar px-4 py-3 d-flex align-items-center justify-content-between">
     <div class="d-flex align-items-center gap-3">
+        <button type="button"
+                class="btn btn-outline-secondary btn-sm d-lg-none"
+                data-obiora-sidebar-toggle
+                aria-controls="obiora-sidebar"
+                aria-expanded="false"
+                aria-label="{{ __('panel.nav.menu') }}">☰</button>
         <livewire:server-switcher />
     </div>
 

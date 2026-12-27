@@ -106,24 +106,31 @@ final class BackupManager
 
     public function restore(Backup $backup, ?string $database = null): string
     {
-        if ($backup->type !== BackupType::Database) {
-            throw new InvalidArgumentException('Restauration disponible uniquement pour les sauvegardes base de données.');
-        }
-
         if ($backup->filename === '') {
             throw new InvalidArgumentException('Fichier de sauvegarde introuvable.');
         }
 
-        $result = $this->provisioner->restore(
-            $backup->server,
-            $backup->filename,
-            $database ?? $backup->target,
-        );
+        if ($backup->type === BackupType::Database) {
+            $result = $this->provisioner->restore(
+                $backup->server,
+                $backup->filename,
+                $database ?? $backup->target,
+            );
 
-        if (! $result['success']) {
-            throw new InvalidArgumentException('Échec restauration : '.trim($result['output']));
+            if (! $result['success']) {
+                throw new InvalidArgumentException('Échec restauration : '.trim($result['output']));
+            }
+
+            return $result['database'];
         }
 
-        return $result['database'];
+        $destination = $database ?: ($backup->target ?: '/var/www');
+        $result = $this->provisioner->restoreFiles($backup->server, $backup->filename, $destination);
+
+        if (! $result['success']) {
+            throw new InvalidArgumentException('Échec restauration fichiers : '.trim($result['output']));
+        }
+
+        return $result['path'];
     }
 }

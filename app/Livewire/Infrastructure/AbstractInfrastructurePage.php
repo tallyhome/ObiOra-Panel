@@ -43,6 +43,8 @@ abstract class AbstractInfrastructurePage extends Component
         $this->data = $this->fetch($infra);
         if (isset($this->data['error'])) {
             $this->error = (string) $this->data['error'];
+        } elseif (! empty($this->data['offline'])) {
+            $this->error = (string) ($this->data['message'] ?? 'Disponible sur le serveur Linux uniquement.');
         }
         $this->serverName = (string) (auth()->user()?->name ?? 'Panel');
     }

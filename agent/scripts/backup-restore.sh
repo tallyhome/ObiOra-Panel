@@ -18,8 +18,20 @@ fi
 FILE="${BACKUP_ROOT}/${FILENAME}"
 [[ -f "${FILE}" ]] || { echo "Fichier introuvable" >&2; exit 1; }
 
+if [[ "${FILENAME}" == *.tar.gz ]]; then
+    DEST="${DB_NAME:-/var/www}"
+    if [[ "${DEST}" != /var/www && "${DEST}" != /var/www/* ]]; then
+        echo "Destination limitée à /var/www" >&2
+        exit 1
+    fi
+    mkdir -p "${DEST}"
+    tar -xzf "${FILE}" -C "${DEST}"
+    echo "OK:${DEST}"
+    exit 0
+fi
+
 if [[ "${FILENAME}" != *.sql.gz ]]; then
-    echo "Restauration supportée uniquement pour les dumps .sql.gz" >&2
+    echo "Restauration supportée pour .sql.gz ou .tar.gz" >&2
     exit 1
 fi
 

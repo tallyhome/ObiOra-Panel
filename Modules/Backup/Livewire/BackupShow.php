@@ -27,22 +27,24 @@ final class BackupShow extends Component
 
     public function restore(BackupManager $backupManager): void
     {
-        if ($this->backup->type !== BackupType::Database) {
-            $this->dispatch('notify', type: 'danger', message: 'Restauration disponible uniquement pour les dumps SQL.');
-
-            return;
+        if ($this->backup->type === BackupType::Database) {
+            $this->validate([
+                'restore_database' => ['nullable', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_]*$/'],
+            ]);
+        } else {
+            $this->validate([
+                'restore_database' => ['nullable', 'string', 'max:255', 'regex:/^(\/var\/www(\/[a-zA-Z0-9._\/-]*)?)?$/'],
+            ]);
         }
-
-        $this->validate([
-            'restore_database' => ['nullable', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_]*$/'],
-        ]);
 
         try {
             $db = $backupManager->restore(
                 $this->backup,
                 $this->restore_database !== '' ? $this->restore_database : null,
             );
-            session()->flash('success', "Base restaurée : {$db}");
+            session()->flash('success', $this->backup->type === BackupType::Database
+                ? "Base restaurée : {$db}"
+                : "Fichiers restaurés : {$db}");
         } catch (\InvalidArgumentException $e) {
             $this->dispatch('notify', type: 'danger', message: $e->getMessage());
         }

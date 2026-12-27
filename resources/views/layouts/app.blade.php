@@ -21,6 +21,7 @@
     </script>
 </head>
 <body class="obiora-app">
+    <div class="obiora-sidebar-backdrop" data-obiora-sidebar-close hidden></div>
     <div class="d-flex" style="min-height: 100vh;">
         @include('partials.sidebar')
 

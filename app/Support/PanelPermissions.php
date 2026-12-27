@@ -35,6 +35,10 @@ final class PanelPermissions
         'ai.manage',
         'monitoring.view',
         'monitoring.manage',
+        'mail.view',
+        'mail.manage',
+        'games.view',
+        'games.manage',
     ];
 
     /** @return list<string> */
@@ -64,6 +68,10 @@ final class PanelPermissions
                 'ai.manage',
                 'monitoring.view',
                 'monitoring.manage',
+                'mail.view',
+                'mail.manage',
+                'games.view',
+                'games.manage',
                 'updates.view',
             ],
             'technician' => [
@@ -78,6 +86,8 @@ final class PanelPermissions
                 'plugins.view',
                 'modules.view',
                 'monitoring.view',
+                'mail.view',
+                'games.view',
                 'ai.view',
             ],
             'client' => [

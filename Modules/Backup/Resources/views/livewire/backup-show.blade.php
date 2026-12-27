@@ -46,14 +46,19 @@
         </div>
 
         <div class="col-lg-5">
-            @if ($backup->type->value === 'database' && $backup->status->value === 'completed')
+            @if ($backup->status->value === 'completed')
                 <div class="card obiora-card mb-3">
-                    <div class="card-header py-2 fw-medium">Restauration SQL</div>
+                    <div class="card-header py-2 fw-medium">
+                        {{ $backup->type->value === 'database' ? 'Restauration SQL' : 'Restauration fichiers' }}
+                    </div>
                     <div class="card-body">
                         <form wire:submit="restore">
                             <div class="mb-3">
-                                <label for="restore_database" class="form-label">Base de destination</label>
-                                <input wire:model="restore_database" type="text" id="restore_database" class="form-control font-monospace" placeholder="nom_base">
+                                <label for="restore_database" class="form-label">
+                                    {{ $backup->type->value === 'database' ? 'Base de destination' : 'Chemin destination (/var/www/…)' }}
+                                </label>
+                                <input wire:model="restore_database" type="text" id="restore_database" class="form-control font-monospace"
+                                       placeholder="{{ $backup->type->value === 'database' ? 'nom_base' : '/var/www' }}">
                             </div>
                             <button type="button" wire:loading.attr="disabled"
                                 onclick="obioraConfirmWire(this, 'restore', 'Restaurer la sauvegarde', 'Les données existantes seront écrasées. Continuer ?')"

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Virtualizor\Livewire;
 
 use App\Models\Setting;
+use App\Services\Virtualizor\VirtualizorClient;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -53,6 +54,8 @@ final class VirtualizorIndex extends Component
 
     public function render()
     {
-        return view('virtualizor::livewire.virtualizor-index');
+        return view('virtualizor::livewire.virtualizor-index', [
+            'vpsList' => app(VirtualizorClient::class)->listVps(),
+        ]);
     }
 }

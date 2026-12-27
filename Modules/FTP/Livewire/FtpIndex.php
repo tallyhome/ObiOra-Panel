@@ -25,4 +25,12 @@ final class FtpIndex extends AbstractInfrastructurePage
     {
         return 'ftp';
     }
+
+    public function render()
+    {
+        return view('ftp::livewire.ftp-index', [
+            'title' => $this->pageTitle(),
+            'services' => $this->data['services'] ?? [],
+        ]);
+    }
 }

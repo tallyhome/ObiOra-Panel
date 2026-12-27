@@ -17,6 +17,7 @@ class SSLServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'ssl');
         Livewire::component('ssl.index', SslIndex::class);
     }
 }

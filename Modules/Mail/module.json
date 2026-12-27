@@ -1,0 +1,11 @@
+{
+  "migrations": false,
+  "description": "Postfix, Dovecot, DKIM et webmail",
+  "permissions": ["mail.view", "mail.manage"],
+  "dependencies": [],
+  "routes": true,
+  "slug": "mail",
+  "name": "Mail",
+  "default_enabled": true,
+  "version": "1.0.0"
+}

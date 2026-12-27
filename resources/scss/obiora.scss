@@ -56,11 +56,19 @@ body {
 }
 
 // Sidebar
+.obiora-sidebar-backdrop {
+    display: none;
+}
+
 .obiora-sidebar {
+    width: 240px;
+    min-height: 100vh;
+    flex-shrink: 0;
     background: var(--obiora-sidebar-bg) !important;
     border-right: 1px solid var(--obiora-border);
     display: flex;
     flex-direction: column;
+    z-index: 1040;
 
     .obiora-brand {
         font-size: 1.35rem;
@@ -1193,5 +1201,36 @@ html[data-obiora-theme="light"] {
 html[data-obiora-theme="dark"] {
     .obiora-theme-icon-light {
         display: none !important;
+    }
+}
+
+@media (max-width: 991.98px) {
+    .obiora-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        min-height: 100vh;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        overflow-y: auto;
+        box-shadow: none;
+    }
+
+    body.obiora-sidebar-open .obiora-sidebar {
+        transform: translateX(0);
+        box-shadow: 8px 0 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .obiora-sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        z-index: 1035;
+    }
+
+    .obiora-sidebar-backdrop[hidden] {
+        display: none;
     }
 }

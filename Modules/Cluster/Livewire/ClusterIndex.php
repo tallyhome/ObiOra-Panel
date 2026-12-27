@@ -18,11 +18,20 @@ final class ClusterIndex extends AbstractInfrastructurePage
 
     protected function pageTitle(): string
     {
-        return 'Cluster';
+        return 'Cluster / flotte';
     }
 
     protected function infraSlug(): string
     {
         return 'cluster';
+    }
+
+    public function render()
+    {
+        return view('cluster::livewire.cluster-index', [
+            'title' => $this->pageTitle(),
+            'nodes' => $this->data['nodes'] ?? [],
+            'count' => $this->data['count'] ?? 0,
+        ]);
     }
 }

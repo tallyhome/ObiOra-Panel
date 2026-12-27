@@ -18,6 +18,7 @@ final class InfrastructureModuleRegistry
             'firewall' => ['route' => 'firewall.index', 'name' => 'Firewall', 'icon' => '🛡'],
             'users' => ['route' => 'users.index', 'name' => 'Utilisateurs', 'icon' => '👤'],
             'nginx' => ['route' => 'nginx.index', 'name' => 'Nginx', 'icon' => '◎'],
+            'php' => ['route' => 'php.index', 'name' => 'PHP', 'icon' => '🐘'],
             'redis' => ['route' => 'redis.index', 'name' => 'Redis', 'icon' => '⚡'],
             'apache' => ['route' => 'apache.index', 'name' => 'Apache', 'icon' => '🅰'],
             'ftp' => ['route' => 'ftp.index', 'name' => 'FTP', 'icon' => '📁'],

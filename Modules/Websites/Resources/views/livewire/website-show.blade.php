@@ -10,6 +10,9 @@
             <div class="card obiora-card">
                 <div class="card-header py-2 fw-medium">Configuration</div>
                 <div class="card-body">
+                    <p class="mb-3">
+                        <a href="{{ route('websites.files', $website) }}" class="btn btn-outline-primary btn-sm">Gestionnaire de fichiers</a>
+                    </p>
                     <dl class="row mb-0 small">
                         <dt class="col-sm-4">Document root</dt>
                         <dd class="col-sm-8 font-monospace">{{ $website->document_root ?: '—' }}</dd>

@@ -25,4 +25,13 @@ final class ApacheIndex extends AbstractInfrastructurePage
     {
         return 'apache';
     }
+
+    public function render()
+    {
+        return view('apache::livewire.apache-index', [
+            'title' => $this->pageTitle(),
+            'active' => $this->data['active'] ?? 'unknown',
+            'vhosts' => $this->data['vhosts'] ?? [],
+        ]);
+    }
 }

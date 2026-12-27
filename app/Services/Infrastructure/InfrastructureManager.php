@@ -77,6 +77,52 @@ final class InfrastructureManager
     }
 
     /**
+     * @return array{success: bool, message: string}
+     */
+    public function nginxReload(): array
+    {
+        return $this->runOkScript('nginx-reload.sh');
+    }
+
+    /**
+     * @return array{success: bool, message: string}
+     */
+    public function sslRenew(?string $domain = null): array
+    {
+        $args = $domain !== null && $domain !== '' ? [$domain] : [];
+
+        return $this->runOkScript('ssl-renew.sh', $args);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function phpVersions(): array
+    {
+        return $this->runJsonScript('php-versions.sh');
+    }
+
+    /**
+     * @param  list<string>  $args
+     * @return array{success: bool, message: string}
+     */
+    private function runOkScript(string $script, array $args = []): array
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            return ['success' => true, 'message' => 'Action simulée (dev).'];
+        }
+
+        $result = $this->scripts->run(base_path('agent/scripts/'.$script), $args);
+        $output = trim($result->output.$result->errorOutput);
+        $success = $result->successful && str_starts_with($output, 'OK:');
+
+        return [
+            'success' => $success,
+            'message' => $success ? trim(substr($output, 3)) ?: 'OK' : ($output ?: 'Échec.'),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function apacheStatus(): array

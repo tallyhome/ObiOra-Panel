@@ -34,4 +34,41 @@ function initInfrastructureToggle() {
     });
 }
 
-document.addEventListener('DOMContentLoaded', initInfrastructureToggle);
+function initMobileSidebar() {
+    const sidebar = document.getElementById('obiora-sidebar');
+    const backdrop = document.querySelector('[data-obiora-sidebar-close]');
+    const toggle = document.querySelector('[data-obiora-sidebar-toggle]');
+    if (!sidebar || !toggle) {
+        return;
+    }
+
+    const setOpen = (open) => {
+        document.body.classList.toggle('obiora-sidebar-open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (backdrop) {
+            backdrop.hidden = !open;
+        }
+    };
+
+    toggle.addEventListener('click', () => {
+        setOpen(!document.body.classList.contains('obiora-sidebar-open'));
+    });
+    backdrop?.addEventListener('click', () => setOpen(false));
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            setOpen(false);
+        }
+    });
+    sidebar.querySelectorAll('a.nav-link').forEach((link) => {
+        link.addEventListener('click', () => {
+            if (window.matchMedia('(max-width: 991.98px)').matches) {
+                setOpen(false);
+            }
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initInfrastructureToggle();
+    initMobileSidebar();
+});

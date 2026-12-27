@@ -57,9 +57,46 @@
                             <dt class="col-sm-5">Dernière connexion</dt>
                             <dd class="col-sm-7">{{ $lastLogin }}</dd>
                         @endif
+                        <dt class="col-sm-5">2FA</dt>
+                        <dd class="col-sm-7">{{ $twoFactorEnabled ? 'Activée' : 'Désactivée' }}</dd>
                     </dl>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div class="card obiora-card mt-4">
+        <div class="card-header">Double authentification (TOTP)</div>
+        <div class="card-body">
+            @if($twoFactorEnabled)
+                <p class="small text-muted">Google Authenticator, Aegis, 1Password…</p>
+                <button type="button" class="btn btn-outline-danger btn-sm" wire:click="disableTwoFactor">Désactiver la 2FA</button>
+            @elseif($pendingTwoFactorSecret)
+                <p class="small">Ajoutez cette clé dans votre application, puis validez un code.</p>
+                <p class="font-monospace">{{ $pendingTwoFactorSecret }}</p>
+                @if($otpauth)
+                    <p class="small"><a href="{{ $otpauth }}">Ouvrir otpauth://</a></p>
+                @endif
+                <div class="mb-2">
+                    <label class="form-label" for="tf-code">Code à 6 chiffres</label>
+                    <input id="tf-code" wire:model="twoFactorCode" class="form-control" style="max-width:12rem">
+                    @error('twoFactorCode') <div class="text-danger small">{{ $message }}</div> @enderror
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" wire:click="confirmTwoFactor">Confirmer</button>
+            @else
+                <button type="button" class="btn btn-primary btn-sm" wire:click="beginTwoFactor">Activer la 2FA</button>
+            @endif
+
+            @if($recoveryCodes !== [])
+                <div class="alert alert-warning mt-3">
+                    <strong>Codes de récupération</strong> — copiez-les maintenant, ils ne seront plus affichés.
+                    <ul class="mb-0 mt-2 font-monospace">
+                        @foreach($recoveryCodes as $code)
+                            <li>{{ $code }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
         </div>
     </div>
 </div>

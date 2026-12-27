@@ -7,6 +7,56 @@
         <a href="{{ route('backups.create') }}" class="btn btn-primary btn-sm">Nouvelle sauvegarde</a>
     </div>
 
+    <div class="card obiora-card mb-4">
+        <div class="card-header">Planifications</div>
+        <div class="card-body">
+            @can('backups.manage')
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-2">
+                    <label class="form-label small" for="sch-name">Nom</label>
+                    <input id="sch-name" wire:model="scheduleName" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small" for="sch-type">Type</label>
+                    <select id="sch-type" wire:model="scheduleType" class="form-select form-select-sm">
+                        <option value="database">database</option>
+                        <option value="files">files</option>
+                        <option value="full">full</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small" for="sch-freq">Fréquence</label>
+                    <select id="sch-freq" wire:model="scheduleFrequency" class="form-select form-select-sm">
+                        <option value="daily">quotidien</option>
+                        <option value="weekly">hebdo</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small" for="sch-hour">Heure (UTC)</label>
+                    <input id="sch-hour" wire:model="scheduleHour" type="number" min="0" max="23" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <button type="button" wire:click="saveSchedule" class="btn btn-sm btn-primary">Planifier</button>
+                </div>
+            </div>
+            @endcan
+            <ul class="list-unstyled mb-0 small">
+                @forelse($schedules as $sch)
+                    <li class="d-flex justify-content-between mb-1">
+                        <span>{{ $sch->name }} — {{ $sch->type->value }} — {{ $sch->frequency }} @ {{ $sch->hour }}h
+                            @if($sch->last_run_at) <span class="text-muted">(dernier {{ $sch->last_run_at->format('d/m H:i') }})</span> @endif
+                        </span>
+                        @can('backups.manage')
+                        <button type="button" class="btn btn-sm btn-outline-danger" wire:click="deleteSchedule({{ $sch->id }})">×</button>
+                        @endcan
+                    </li>
+                @empty
+                    <li class="text-muted">Aucune planification. Le cron <code>obiora:run-backup-schedules</code> tourne chaque heure.</li>
+                @endforelse
+            </ul>
+        </div>
+    </div>
+
     <div class="card obiora-card">
         <div class="table-responsive">
             <table class="table table-hover mb-0">

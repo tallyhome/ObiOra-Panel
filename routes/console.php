@@ -3,19 +3,20 @@
 declare(strict_types=1);
 
 use App\Console\Commands\BroadcastDashboardMetricsCommand;
+use App\Console\Commands\CheckPanelUpdatesCommand;
 use App\Console\Commands\EvaluateAlertPoliciesCommand;
 use App\Console\Commands\EvaluateServerMetricsHealthCommand;
-use App\Console\Commands\CheckPanelUpdatesCommand;
 use App\Console\Commands\ExpireDemoAccountsCommand;
 use App\Console\Commands\MonitorServersPingCommand;
 use App\Console\Commands\RecoverStaleUpdatesCommand;
 use App\Console\Commands\RunMonitorsCommand;
+use App\Console\Commands\RunScheduledBackupsCommand;
 use App\Console\Commands\SendMonitoringAlertsCommand;
 use App\Jobs\CrashAnalyzer\PruneOldMetricsJob;
 use App\Jobs\CrashHunter\PruneOldCrashHunterDataJob;
 use App\Jobs\PruneOldMonitorChecksJob;
-use App\Jobs\PruneOldServerPingSamplesJob;
 use App\Jobs\PruneOldServerMetricSamplesJob;
+use App\Jobs\PruneOldServerPingSamplesJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -41,6 +42,7 @@ Schedule::command(RecoverStaleUpdatesCommand::class)->hourly()->withoutOverlappi
 Schedule::command(CheckPanelUpdatesCommand::class)->everySixHours()->withoutOverlapping();
 
 Schedule::command(RunMonitorsCommand::class)->everyMinute();
+Schedule::command(RunScheduledBackupsCommand::class)->hourly()->withoutOverlapping();
 Schedule::command(EvaluateServerMetricsHealthCommand::class)->everyMinute();
 Schedule::command(EvaluateAlertPoliciesCommand::class)->everyMinute();
 

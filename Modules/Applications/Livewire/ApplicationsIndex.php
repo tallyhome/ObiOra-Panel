@@ -25,4 +25,13 @@ final class ApplicationsIndex extends AbstractInfrastructurePage
     {
         return 'applications';
     }
+
+    public function render()
+    {
+        return view('applications::livewire.applications-index', [
+            'title' => $this->pageTitle(),
+            'packages' => $this->data['packages'] ?? [],
+            'dockerRunning' => (int) ($this->data['docker_running'] ?? 0),
+        ]);
+    }
 }

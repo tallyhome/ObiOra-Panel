@@ -17,6 +17,7 @@ class FirewallServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'firewall');
         Livewire::component('firewall.index', FirewallIndex::class);
     }
 }

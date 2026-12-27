@@ -19,7 +19,35 @@
                     <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
                 @endcan
             </form>
-            <p class="text-muted small mt-3 mb-0">Le provisioning automatique sera branché dans une release ultérieure.</p>
+            <p class="text-muted small mt-3 mb-0">Les VPS listés viennent de l’API Virtualizor (lecture). Le create/rebuild reste côté Virtualizor.</p>
         </div>
     </div>
+
+    @if(!empty($vpsList['configured']))
+        <div class="card obiora-card mt-4">
+            <div class="card-header">VPS</div>
+            <div class="card-body">
+                @if($vpsList['error'])
+                    <div class="alert alert-warning">{{ $vpsList['error'] }}</div>
+                @endif
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>ID</th><th>Hostname</th><th>IP</th><th>Statut</th></tr></thead>
+                        <tbody>
+                            @forelse($vpsList['vps'] as $vps)
+                                <tr>
+                                    <td>{{ $vps['id'] }}</td>
+                                    <td>{{ $vps['hostname'] }}</td>
+                                    <td class="font-monospace">{{ $vps['ip'] }}</td>
+                                    <td>{{ $vps['status'] }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4" class="text-muted">Aucun VPS renvoyé par l’API.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

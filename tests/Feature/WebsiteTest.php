@@ -42,4 +42,26 @@ final class WebsiteTest extends TestCase
         $this->assertTrue($website->server->is($server));
         $this->assertCount(1, $server->fresh()->websites);
     }
+
+    public function test_authenticated_user_can_open_site_file_manager(): void
+    {
+        $this->seed();
+
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole('super-admin');
+
+        $server = Server::query()->where('is_master', true)->firstOrFail();
+        $website = Website::query()->create([
+            'server_id' => $server->id,
+            'domain' => 'files.example.com',
+            'document_root' => '/var/www/files.example.com/public',
+            'php_version' => '8.3',
+            'status' => WebsiteStatus::Active,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('websites.files', $website))
+            ->assertOk()
+            ->assertSee('Fichiers', false);
+    }
 }

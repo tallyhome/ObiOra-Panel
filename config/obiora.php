@@ -26,9 +26,11 @@ return [
         'updates' => storage_path('app/updates'),
     ],
 
+    'health_token' => env('OBIORA_HEALTH_TOKEN', ''),
+
     'supported_os' => [
-        'debian' => ['11', '12'],
-        'ubuntu' => ['20.04', '22.04', '24.04'],
+        'debian' => ['12', '13'],
+        'ubuntu' => ['22.04', '24.04'],
         'almalinux' => ['8', '9', '10'],
         'rocky' => ['8', '9', '10'],
     ],

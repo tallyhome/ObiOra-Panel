@@ -1,0 +1,11 @@
+{
+  "migrations": false,
+  "description": "Serveurs de jeu (eggs, allocations, Docker)",
+  "permissions": ["games.view", "games.manage"],
+  "dependencies": ["docker"],
+  "routes": true,
+  "slug": "games",
+  "name": "Games",
+  "default_enabled": true,
+  "version": "1.0.0"
+}

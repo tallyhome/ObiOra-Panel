@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Auth\Login;
 use App\Models\User;
+use App\Services\Auth\TotpService;
 use App\Support\PanelDatabase;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,6 +43,30 @@ final class LoginFlowTest extends TestCase
             ->assertRedirect(route('dashboard'));
 
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_login_with_two_factor_redirects_to_challenge(): void
+    {
+        $totp = app(TotpService::class);
+        $secret = $totp->generateSecret();
+
+        $user = User::factory()->create([
+            'email' => '2fa@test.io',
+            'password' => Hash::make('secret-password'),
+            'is_active' => true,
+            'two_factor_secret' => $secret,
+            'two_factor_confirmed_at' => now(),
+        ]);
+        $user->assignRole('super-admin');
+
+        Livewire::test(Login::class)
+            ->set('email', '2fa@test.io')
+            ->set('password', 'secret-password')
+            ->call('login')
+            ->assertRedirect(route('two-factor.challenge'));
+
+        $this->assertGuest();
+        $this->assertSame($user->id, (int) session('obiora.2fa.user_id'));
     }
 
     public function test_login_page_returns_service_unavailable_when_database_unreachable(): void

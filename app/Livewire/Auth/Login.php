@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire\Auth;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -42,7 +44,9 @@ final class Login extends Component
             // Cache/Redis KO : ne pas bloquer le login derrière un 500 opaque.
         }
 
-        if (! Auth::attempt(['email' => $this->email, 'password' => $this->password, 'is_active' => true], $this->remember)) {
+        $user = User::query()->where('email', $this->email)->where('is_active', true)->first();
+
+        if ($user === null || ! Hash::check($this->password, $user->password)) {
             try {
                 RateLimiter::hit($key, 60);
             } catch (\Throwable) {
@@ -53,9 +57,7 @@ final class Login extends Component
             ]);
         }
 
-        $user = Auth::user();
-        if ($user !== null && $user->isDemoExpired()) {
-            Auth::logout();
+        if ($user->isDemoExpired()) {
             throw ValidationException::withMessages([
                 'email' => __('panel.auth.demo_expired'),
             ]);
@@ -66,6 +68,19 @@ final class Login extends Component
         } catch (\Throwable) {
             // ignore
         }
+
+        if ($user->hasTwoFactorEnabled()) {
+            session()->regenerate();
+            session([
+                'obiora.2fa.user_id' => $user->id,
+                'obiora.2fa.remember' => $this->remember,
+            ]);
+            $this->redirect(route('two-factor.challenge'));
+
+            return;
+        }
+
+        Auth::login($user, $this->remember);
         session()->regenerate();
 
         $this->redirectIntended(default: route('dashboard'));

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -16,7 +17,7 @@ final class InfrastructureModulesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->seed(RolePermissionSeeder::class);
     }
 
     public function test_infrastructure_routes_require_auth(): void
@@ -59,5 +60,13 @@ final class InfrastructureModulesTest extends TestCase
         $this->actingAs($user)
             ->get(route('doctor.index'))
             ->assertOk();
+
+        $this->actingAs($user)->get(route('php.index'))->assertOk()->assertSee('PHP', false);
+        $this->actingAs($user)->get(route('nginx.index'))->assertOk()->assertSee('Nginx', false);
+        $this->actingAs($user)->get(route('firewall.index'))->assertOk()->assertSee('Firewall', false);
+        $this->actingAs($user)->get(route('mail.index'))->assertOk()->assertSee('Mail', false);
+        $this->actingAs($user)->get(route('games.index'))->assertOk()->assertSee('Serveurs de jeu', false);
+        $this->actingAs($user)->get(route('cluster.index'))->assertOk();
+        $this->actingAs($user)->get(route('virtualizor.index'))->assertOk();
     }
 }

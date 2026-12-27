@@ -25,4 +25,15 @@ final class RedisIndex extends AbstractInfrastructurePage
     {
         return 'redis';
     }
+
+    public function render()
+    {
+        return view('redis::livewire.redis-index', [
+            'title' => $this->pageTitle(),
+            'running' => (bool) ($this->data['running'] ?? false),
+            'version' => $this->data['version'] ?? '',
+            'memory' => $this->data['memory'] ?? '',
+            'clients' => $this->data['clients'] ?? '0',
+        ]);
+    }
 }
