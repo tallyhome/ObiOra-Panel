@@ -73,22 +73,79 @@ final class VirtualizorClient
     /**
      * @return array{success: bool, message: string}
      */
-    public function createVps(string $hostname, int $ramMb, int $diskGb, string $password): array
+    /**
+     * @return list<array{osid: string, name: string}>
+     */
+    public function listOsTemplates(): array
     {
-        return $this->mutate('addvs', [
+        $url = $this->setting('virtualizor.api_url');
+        $key = $this->setting('virtualizor.api_key');
+        if ($url === '' || $key === '') {
+            return [];
+        }
+
+        try {
+            $response = Http::timeout(15)->acceptJson()->get(rtrim($url, '/').'/index.php', [
+                'act' => 'ostemplates',
+                'api' => 'json',
+                'apikey' => $key,
+            ]);
+            if (! $response->successful()) {
+                return [];
+            }
+            $json = $response->json();
+            $raw = is_array($json) ? ($json['ostemplates'] ?? $json['oslist'] ?? $json['os'] ?? []) : [];
+            $list = [];
+            if (is_array($raw)) {
+                foreach ($raw as $id => $row) {
+                    if (is_string($row)) {
+                        $list[] = ['osid' => (string) $id, 'name' => $row];
+
+                        continue;
+                    }
+                    if (! is_array($row)) {
+                        continue;
+                    }
+                    $osid = (string) ($row['osid'] ?? $id);
+                    $name = (string) ($row['name'] ?? $row['os'] ?? $row['filename'] ?? $osid);
+                    if ($osid !== '') {
+                        $list[] = ['osid' => $osid, 'name' => $name];
+                    }
+                }
+            }
+
+            return $list;
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    public function createVps(string $hostname, int $ramMb, int $diskGb, string $password, string $osid = ''): array
+    {
+        $params = [
             'hostname' => $hostname,
             'ram' => $ramMb,
             'disk' => $diskGb,
             'passwd' => $password,
-        ]);
+        ];
+        if ($osid !== '') {
+            $params['osid'] = $osid;
+        }
+
+        return $this->mutate('addvs', $params);
     }
 
     /**
      * @return array{success: bool, message: string}
      */
-    public function rebuildVps(string $vpsId): array
+    public function rebuildVps(string $vpsId, string $osid = ''): array
     {
-        return $this->mutate('rebuild', ['vpsid' => $vpsId]);
+        $params = ['vpsid' => $vpsId];
+        if ($osid !== '') {
+            $params['osid'] = $osid;
+        }
+
+        return $this->mutate('rebuild', $params);
     }
 
     public function storeApiKey(string $url, string $key): void

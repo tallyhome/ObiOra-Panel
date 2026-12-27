@@ -7,6 +7,8 @@ namespace App\Services\Infrastructure;
 use App\Models\Server;
 use App\Services\Core\ServerManager;
 use App\Services\System\PrivilegedScriptRunner;
+use App\Support\AgentSecretFile;
+use App\Support\PanelLocalTarget;
 
 final class InfrastructureManager
 {
@@ -152,6 +154,19 @@ final class InfrastructureManager
     /**
      * @return array{success: bool, message: string}
      */
+    public function dnsReload(?string $zone = null): array
+    {
+        $args = ['reload'];
+        if ($zone !== null && $zone !== '') {
+            $args[] = $zone;
+        }
+
+        return $this->runOkScript('dns-zone.sh', $args);
+    }
+
+    /**
+     * @return array{success: bool, message: string}
+     */
     public function apacheVhost(string $action, string $domain, string $root = ''): array
     {
         $args = [$action, $domain];
@@ -235,14 +250,52 @@ final class InfrastructureManager
                 'status' => $s->status->value ?? (string) $s->status,
             ])->values()->all(),
             'count' => $servers->count(),
+            'keepalived' => $this->keepalivedStatus(),
         ];
     }
 
     /**
      * @return array<string, mixed>
      */
+    public function keepalivedStatus(): array
+    {
+        return $this->runJsonScript('keepalived.sh', ['status']);
+    }
+
+    /**
+     * @return array{success: bool, message: string}
+     */
+    public function keepalivedInstall(): array
+    {
+        return $this->runOkScript('keepalived.sh', ['install']);
+    }
+
+    /**
+     * @return array{success: bool, message: string}
+     */
+    public function keepalivedConfigure(string $vip, string $iface, string $auth, string $peers, string $role = 'BACKUP'): array
+    {
+        $secret = AgentSecretFile::put('keepalived', $auth !== '' ? $auth : 'obiora01');
+
+        return $this->runOkScript('keepalived.sh', ['configure', $vip, $iface, $secret, $peers, $role]);
+    }
+
+    /**
+     * @return array{success: bool, message: string}
+     */
+    public function keepalivedPromote(Server $target): array
+    {
+        $local = PanelLocalTarget::isLocalHost((string) $target->ip_address)
+            || $target->type->value === 'local'
+            || in_array((string) $target->ip_address, PanelLocalTarget::localAddresses(), true);
+        $role = $local ? 'MASTER' : 'BACKUP';
+
+        return $this->runOkScript('keepalived.sh', ['promote', $role]);
+    }
+
     /**
      * @param  list<string>  $args
+     * @return array<string, mixed>
      */
     private function runJsonScript(string $script, array $args = []): array
     {

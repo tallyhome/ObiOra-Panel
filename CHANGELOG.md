@@ -4,6 +4,16 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.3.0 - 2026-12-27
+
+### Failover, Wings, console TTY, antispam, Bind, templates OS
+
+- **Cluster** : Keepalived VRRP (VIP, interface, pairs unicast) — promouvoir bascule MASTER/BACKUP
+- **Jeux** : daemon `obiora-wings` (superviseur systemd des conteneurs) + console TTY (rcon/stdin, poll 2 s)
+- **Mail** : SpamAssassin (content_filter) + greylist Postgrey
+- **DNS** : include Bind des zones `/var/lib/obiora/dns` + `rndc reload` à chaque écriture
+- **Virtualizor** : liste des templates OS (`ostemplates`) pour create/rebuild
+
 ## v4.2.0 - 2026-12-27
 
 ### Production — mail, jeux isolés, infra writable, durcissement

@@ -35,6 +35,10 @@ final class GamesIndex extends Component
 
     public string $consoleOutput = '';
 
+    public ?int $consoleServerId = null;
+
+    public string $consoleCommand = '';
+
     public string $sftpHint = '';
 
     public function mount(GameServerManager $games): void
@@ -106,7 +110,36 @@ final class GamesIndex extends Component
     public function console(int $id, GameServerManager $games): void
     {
         abort_unless(auth()->user()?->can('games.view'), 403);
+        $this->consoleServerId = $id;
         $this->consoleOutput = $games->logs(GameServer::query()->findOrFail($id));
+    }
+
+    public function refreshConsole(GameServerManager $games): void
+    {
+        if ($this->consoleServerId === null) {
+            return;
+        }
+        abort_unless(auth()->user()?->can('games.view'), 403);
+        $this->consoleOutput = $games->logs(GameServer::query()->findOrFail($this->consoleServerId));
+    }
+
+    public function sendConsoleCommand(GameServerManager $games): void
+    {
+        abort_unless(auth()->user()?->can('games.manage'), 403);
+        $this->validate([
+            'consoleServerId' => 'required|integer',
+            'consoleCommand' => 'required|string|max:400',
+        ]);
+        $out = $games->sendCommand(GameServer::query()->findOrFail((int) $this->consoleServerId), $this->consoleCommand);
+        $this->consoleCommand = '';
+        $this->consoleOutput = $games->logs(GameServer::query()->findOrFail((int) $this->consoleServerId))."\n".$out;
+    }
+
+    public function installWings(GameServerManager $games): void
+    {
+        abort_unless(auth()->user()?->can('games.manage'), 403);
+        $games->wingsInstall();
+        $this->dispatch('notify', type: 'success', message: 'Daemon Wings (superviseur Docker) installé.');
     }
 
     public function backupServer(int $id, GameServerManager $games): void
@@ -144,11 +177,12 @@ final class GamesIndex extends Component
         $this->dispatch('notify', type: 'success', message: 'Variables d’egg enregistrées (appliquées au prochain start).');
     }
 
-    public function render(ServerManager $servers)
+    public function render(ServerManager $servers, GameServerManager $games)
     {
         $server = $servers->getCurrentServer();
 
         return view('games::livewire.games-index', [
+            'wings' => $games->wingsStatus(),
             'eggs' => GameEgg::query()->where('is_active', true)->orderBy('name')->get(),
             'allocations' => $server
                 ? GameAllocation::query()->where('server_id', $server->id)->orderBy('port')->get()

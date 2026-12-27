@@ -31,7 +31,15 @@
                 <div class="col-md-3"><input wire:model="newHostname" class="form-control form-control-sm" placeholder="hostname"></div>
                 <div class="col-md-2"><input wire:model="newRam" type="number" class="form-control form-control-sm" placeholder="RAM Mo"></div>
                 <div class="col-md-2"><input wire:model="newDisk" type="number" class="form-control form-control-sm" placeholder="Disque Go"></div>
-                <div class="col-md-3"><input wire:model="newPassword" type="password" class="form-control form-control-sm" placeholder="root password"></div>
+                <div class="col-md-2"><input wire:model="newPassword" type="password" class="form-control form-control-sm" placeholder="root password"></div>
+                <div class="col-md-3">
+                    <select wire:model="osid" class="form-select form-select-sm">
+                        <option value="">— template OS —</option>
+                        @foreach($osTemplates as $os)
+                            <option value="{{ $os['osid'] }}">{{ $os['name'] }} ({{ $os['osid'] }})</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div class="col-md-2"><button type="button" wire:click="createVps" class="btn btn-sm btn-primary">Créer</button></div>
             </div>
         </div>
@@ -40,7 +48,17 @@
 
     @if(!empty($vpsList['configured']))
         <div class="card obiora-card mt-4">
-            <div class="card-header">VPS</div>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>VPS</span>
+                @if($osTemplates !== [])
+                    <select wire:model="rebuildOsid" class="form-select form-select-sm" style="max-width:16rem">
+                        <option value="">Rebuild : OS actuel</option>
+                        @foreach($osTemplates as $os)
+                            <option value="{{ $os['osid'] }}">{{ $os['name'] }}</option>
+                        @endforeach
+                    </select>
+                @endif
+            </div>
             <div class="card-body">
                 @if($vpsList['error'])
                     <div class="alert alert-warning">{{ $vpsList['error'] }}</div>

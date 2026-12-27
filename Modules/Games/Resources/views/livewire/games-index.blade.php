@@ -1,7 +1,17 @@
 <div>
-    <div class="mb-4">
-        <h1 class="h3 mb-1">Serveurs de jeu</h1>
-        <p class="text-muted mb-0">Eggs + allocations — Docker isolé (réseau dédié, cap-drop, no-new-privileges, limites RAM/PID, volume jail)</p>
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <h1 class="h3 mb-1">Serveurs de jeu</h1>
+            <p class="text-muted mb-0">Eggs + allocations — daemon Wings (superviseur Docker) + isolation (réseau dédié, cap-drop, no-new-privileges, limites RAM/PID, volume jail)</p>
+        </div>
+        @can('games.manage')
+        <button type="button" class="btn btn-outline-primary btn-sm" wire:click="installWings">Installer / réparer Wings</button>
+        @endcan
+    </div>
+
+    <div class="alert alert-light border mb-4 py-2 small">
+        Daemon Wings : <strong>{{ $wings['active'] ?? '—' }}</strong>
+        — conteneurs suivis : {{ $wings['containers'] ?? 0 }}
     </div>
 
     <div class="row g-3 mb-4">
@@ -102,7 +112,7 @@
                                 @can('games.manage')
                                 <button type="button" class="btn btn-sm btn-outline-success" wire:click="start({{ $gs->id }})">Start</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" wire:click="stop({{ $gs->id }})">Stop</button>
-                                <button type="button" class="btn btn-sm btn-outline-info" wire:click="console({{ $gs->id }})">Logs</button>
+                                <button type="button" class="btn btn-sm btn-outline-info" wire:click="console({{ $gs->id }})">Console</button>
                                 <button type="button" class="btn btn-sm btn-outline-primary" wire:click="backupServer({{ $gs->id }})">Backup</button>
                                 <button type="button" class="btn btn-sm btn-outline-warning" wire:click="reinstallServer({{ $gs->id }})">Réinstall</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" wire:click="sftpServer({{ $gs->id }})">SFTP</button>
@@ -118,8 +128,19 @@
         </div>
     </div>
 
-    @if($consoleOutput !== '')
-        <pre class="small bg-dark text-light p-3 mt-3" style="max-height:240px;overflow:auto">{{ $consoleOutput }}</pre>
+    @if($consoleServerId)
+        <div class="card obiora-card mt-3" @if($consoleServerId) wire:poll.2s="refreshConsole" @endif>
+            <div class="card-header">Console TTY — serveur #{{ $consoleServerId }}</div>
+            <div class="card-body">
+                <pre class="small bg-dark text-light p-3 mb-2" style="max-height:280px;overflow:auto">{{ $consoleOutput }}</pre>
+                @can('games.manage')
+                <div class="d-flex gap-2">
+                    <input wire:model="consoleCommand" class="form-control form-control-sm font-monospace" placeholder="commande (rcon / stdin PID 1)" wire:keydown.enter="sendConsoleCommand">
+                    <button type="button" class="btn btn-sm btn-primary" wire:click="sendConsoleCommand">Envoyer</button>
+                </div>
+                @endcan
+            </div>
+        </div>
     @endif
     @if($sftpHint !== '')
         <div class="alert alert-warning mt-3 font-monospace small">{{ $sftpHint }}</div>

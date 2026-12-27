@@ -66,8 +66,11 @@ final class InfrastructureModulesTest extends TestCase
         $this->actingAs($user)->get(route('firewall.index'))->assertOk()->assertSee('Firewall', false);
         $this->actingAs($user)->get(route('mail.index'))->assertOk()->assertSee('Mail', false);
         $this->actingAs($user)->get(route('games.index'))->assertOk()->assertSee('Serveurs de jeu', false);
-        $this->actingAs($user)->get(route('cluster.index'))->assertOk();
-        $this->actingAs($user)->get(route('virtualizor.index'))->assertOk();
+        $this->actingAs($user)->get(route('cluster.index'))->assertOk()->assertSee('Keepalived', false);
+        $this->actingAs($user)->get(route('virtualizor.index'))->assertOk()->assertSee('template OS', false);
+        $this->actingAs($user)->get(route('games.index'))->assertOk()->assertSee('Wings', false);
+        $this->actingAs($user)->get(route('mail.index'))->assertOk()->assertSee('SpamAssassin', false);
+        $this->actingAs($user)->get(route('dns.index'))->assertOk()->assertSee('Recharger Bind', false);
         $this->actingAs($user)->get(route('ftp.index'))->assertOk();
         $this->actingAs($user)->get(route('dns.index'))->assertOk();
         $this->actingAs($user)->get(route('apache.index'))->assertOk();

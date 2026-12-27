@@ -16,6 +16,8 @@ print("OK:" + json.dumps({
     "postfix": "$(svc postfix)",
     "dovecot": "$(svc dovecot)",
     "opendkim": "$(svc opendkim)",
+    "spamassassin": "$(svc spamassassin 2>/dev/null || svc spamd)",
+    "postgrey": "$(svc postgrey)",
     "webmail": "${webmail}",
 }))
 PY

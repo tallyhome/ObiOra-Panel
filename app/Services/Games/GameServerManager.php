@@ -9,6 +9,7 @@ use App\Models\GameEgg;
 use App\Models\GameServer;
 use App\Models\Server;
 use App\Services\System\PrivilegedScriptRunner;
+use App\Support\AgentSecretFile;
 use InvalidArgumentException;
 
 final class GameServerManager
@@ -115,6 +116,49 @@ final class GameServerManager
         return $this->runAction($game, 'sftp');
     }
 
+    public function sendCommand(GameServer $game, string $command): string
+    {
+        $command = trim($command);
+        if ($command === '' || strlen($command) > 400) {
+            throw new InvalidArgumentException('Commande invalide.');
+        }
+        $file = AgentSecretFile::put('game-cmd', $command);
+
+        return $this->runAction($game, 'exec', $file);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function wingsStatus(): array
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            return ['installed' => false, 'active' => 'dev', 'containers' => 0];
+        }
+        $result = $this->scripts->run(base_path('agent/scripts/obiora-wings.sh'), ['status']);
+        $output = trim($result->output);
+        if (! str_starts_with($output, 'OK:')) {
+            return ['installed' => false, 'active' => 'unknown', 'containers' => 0];
+        }
+        $decoded = json_decode(substr($output, 3), true);
+
+        return is_array($decoded) ? $decoded : ['installed' => false, 'active' => 'unknown', 'containers' => 0];
+    }
+
+    public function wingsInstall(): string
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            return 'OK:dev';
+        }
+        $result = $this->scripts->run(base_path('agent/scripts/obiora-wings.sh'), ['install']);
+        $output = trim($result->output.$result->errorOutput);
+        if (! str_starts_with($output, 'OK:')) {
+            throw new InvalidArgumentException($output !== '' ? $output : 'Échec installation Wings.');
+        }
+
+        return $output;
+    }
+
     /**
      * @param  array<string, string>  $env
      */
@@ -129,7 +173,7 @@ final class GameServerManager
         $game->update(['env' => $clean]);
     }
 
-    private function runAction(GameServer $game, string $action): string
+    private function runAction(GameServer $game, string $action, ?string $extra = null): string
     {
         $game->loadMissing(['egg', 'allocation']);
 
@@ -150,11 +194,14 @@ final class GameServerManager
             (string) $game->memory_mb,
             base64_encode($envLines),
         ];
+        if ($extra !== null) {
+            $args[] = $extra;
+        }
 
         $result = $this->scripts->run(base_path('agent/scripts/game-server.sh'), $args, 180);
         $output = trim($result->output.$result->errorOutput);
 
-        if (! str_starts_with($output, 'OK:') && $action !== 'delete' && $action !== 'logs') {
+        if (! str_starts_with($output, 'OK:') && ! in_array($action, ['delete', 'logs', 'exec'], true)) {
             throw new InvalidArgumentException($output !== '' ? $output : "Échec {$action} serveur de jeu.");
         }
 

@@ -39,6 +39,7 @@
             <div class="row g-2 mb-3">
                 <div class="col-md-8"><input wire:model="record" class="form-control form-control-sm" placeholder="www IN A 1.2.3.4"></div>
                 <div class="col-md-2"><button type="button" wire:click="addRecord" class="btn btn-sm btn-outline-primary">Ajouter record</button></div>
+                <div class="col-md-2"><button type="button" wire:click="reloadBind" class="btn btn-sm btn-outline-secondary">Recharger Bind</button></div>
             </div>
             @endcan
             @forelse($managedZones as $mz)
@@ -47,7 +48,7 @@
                     <pre class="small mb-0">{{ implode("\n", $mz['records'] ?? []) }}</pre>
                 </div>
             @empty
-                <p class="text-muted mb-0">Aucune zone. Bind n’est pas requis : les fichiers sont dans /var/lib/obiora/dns.</p>
+                <p class="text-muted mb-0">Aucune zone. Ajoutez-en : Bind est installé/rechargé automatiquement (rndc reload).</p>
             @endforelse
         </div>
     </div>

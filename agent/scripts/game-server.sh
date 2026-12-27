@@ -81,6 +81,24 @@ case "${ACTION}" in
         echo "${USERNAME}:${PASS}" | chpasswd
         echo "OK:${USERNAME}:${PASS}:${VOL}"
         ;;
+    exec)
+        CMDFILE="${7:-}"
+        case "${CMDFILE}" in
+            */storage/app/tmp/game-cmd-*) ;;
+            *) echo "commande hors jail" >&2; exit 1 ;;
+        esac
+        [[ -f "${CMDFILE}" ]] || { echo "fichier commande introuvable" >&2; exit 1; }
+        CMD="$(tr -d '\0' < "${CMDFILE}" | head -c 400)"
+        shred -u "${CMDFILE}" 2>/dev/null || rm -f "${CMDFILE}"
+        [[ -n "${CMD}" ]] || { echo "commande vide" >&2; exit 1; }
+        if docker exec "${NAME}" sh -c 'command -v rcon-cli >/dev/null 2>&1'; then
+            docker exec "${NAME}" rcon-cli "${CMD}" 2>&1 | tail -c 8000 || true
+        else
+            printf '%s\n' "${CMD}" | docker exec -i "${NAME}" sh -c 'cat > /proc/1/fd/0' 2>&1 | tail -c 4000 || true
+        fi
+        echo
+        echo "OK:exec"
+        ;;
     *)
         echo "action inconnue" >&2
         exit 1

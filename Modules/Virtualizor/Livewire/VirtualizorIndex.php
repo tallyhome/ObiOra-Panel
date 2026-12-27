@@ -28,6 +28,10 @@ final class VirtualizorIndex extends Component
 
     public string $newPassword = '';
 
+    public string $osid = '';
+
+    public string $rebuildOsid = '';
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->can('modules.view'), 403);
@@ -62,7 +66,7 @@ final class VirtualizorIndex extends Component
             'newDisk' => 'required|integer|min:5|max:4096',
             'newPassword' => 'required|string|min:8',
         ]);
-        $result = $client->createVps($this->newHostname, (int) $this->newRam, (int) $this->newDisk, $this->newPassword);
+        $result = $client->createVps($this->newHostname, (int) $this->newRam, (int) $this->newDisk, $this->newPassword, $this->osid);
         $this->newPassword = '';
         $this->dispatch('notify', type: $result['success'] ? 'success' : 'danger', message: $result['message']);
     }
@@ -70,14 +74,17 @@ final class VirtualizorIndex extends Component
     public function rebuild(string $vpsId, VirtualizorClient $client): void
     {
         abort_unless(auth()->user()?->can('modules.manage'), 403);
-        $result = $client->rebuildVps($vpsId);
+        $result = $client->rebuildVps($vpsId, $this->rebuildOsid);
         $this->dispatch('notify', type: $result['success'] ? 'success' : 'danger', message: $result['message']);
     }
 
     public function render()
     {
+        $client = app(VirtualizorClient::class);
+
         return view('virtualizor::livewire.virtualizor-index', [
-            'vpsList' => app(VirtualizorClient::class)->listVps(),
+            'vpsList' => $client->listVps(),
+            'osTemplates' => $client->listOsTemplates(),
         ]);
     }
 }

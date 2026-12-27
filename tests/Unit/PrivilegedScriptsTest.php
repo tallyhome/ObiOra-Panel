@@ -15,6 +15,8 @@ final class PrivilegedScriptsTest extends TestCase
     public function test_known_agent_script_is_allowed(): void
     {
         $this->assertTrue(PrivilegedScripts::isAllowed(base_path('agent/scripts/marketplace-exec.sh')));
+        $this->assertTrue(PrivilegedScripts::isAllowed(base_path('agent/scripts/keepalived.sh')));
+        $this->assertTrue(PrivilegedScripts::isAllowed(base_path('agent/scripts/obiora-wings.sh')));
     }
 
     public function test_unknown_script_is_rejected_by_runner(): void

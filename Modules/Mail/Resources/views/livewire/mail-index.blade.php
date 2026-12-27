@@ -2,7 +2,7 @@
     <div class="d-flex justify-content-between align-items-start mb-4">
         <div>
             <h1 class="h3 mb-1">Mail</h1>
-            <p class="text-muted mb-0">Postfix + Dovecot + OpenDKIM — webmail SnappyMail</p>
+            <p class="text-muted mb-0">Postfix + Dovecot + OpenDKIM — SpamAssassin + greylist Postgrey — webmail SnappyMail</p>
         </div>
         @can('mail.manage')
         <button type="button" wire:click="install" class="btn btn-outline-primary btn-sm">Installer / réparer la stack</button>
@@ -14,6 +14,8 @@
         <div class="col-md-3"><div class="card obiora-card"><div class="card-body"><div class="small text-muted">Dovecot</div><div>{{ $status['dovecot'] ?? '—' }}</div></div></div></div>
         <div class="col-md-3"><div class="card obiora-card"><div class="card-body"><div class="small text-muted">OpenDKIM</div><div>{{ $status['opendkim'] ?? '—' }}</div></div></div></div>
         <div class="col-md-3"><div class="card obiora-card"><div class="card-body"><div class="small text-muted">Webmail</div><div class="small">{{ $status['webmail'] ?? '—' }}</div></div></div></div>
+        <div class="col-md-3"><div class="card obiora-card"><div class="card-body"><div class="small text-muted">SpamAssassin</div><div>{{ $status['spamassassin'] ?? '—' }}</div></div></div></div>
+        <div class="col-md-3"><div class="card obiora-card"><div class="card-body"><div class="small text-muted">Postgrey</div><div>{{ $status['postgrey'] ?? '—' }}</div></div></div></div>
     </div>
 
     @can('mail.manage')

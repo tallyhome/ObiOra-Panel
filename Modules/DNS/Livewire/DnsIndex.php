@@ -42,6 +42,14 @@ final class DnsIndex extends AbstractInfrastructurePage
         $this->refreshData($infra);
     }
 
+    public function reloadBind(InfrastructureManager $infra): void
+    {
+        abort_unless(auth()->user()?->can('modules.manage'), 403);
+        $result = $infra->dnsReload($this->zone !== '' ? $this->zone : null);
+        $this->dispatch('notify', type: $result['success'] ? 'success' : 'danger', message: $result['message']);
+        $this->refreshData($infra);
+    }
+
     protected function pageTitle(): string
     {
         return 'DNS';
