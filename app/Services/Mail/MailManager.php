@@ -9,6 +9,7 @@ use App\Models\MailDomain;
 use App\Models\MailMailbox;
 use App\Models\Server;
 use App\Services\System\PrivilegedScriptRunner;
+use App\Support\AgentSecretFile;
 use InvalidArgumentException;
 
 final class MailManager
@@ -121,13 +122,20 @@ final class MailManager
         }
 
         if (PHP_OS_FAMILY === 'Linux') {
-            $this->runScript('mail-mailbox.sh', [
-                'create',
-                $domain->domain,
-                $localPart,
-                $password,
-                (string) $quotaMb,
-            ]);
+            $secret = AgentSecretFile::put('mailbox', $password);
+            try {
+                $this->runScript('mail-mailbox.sh', [
+                    'create',
+                    $domain->domain,
+                    $localPart,
+                    $secret,
+                    (string) $quotaMb,
+                ]);
+            } finally {
+                if (is_file($secret)) {
+                    @unlink($secret);
+                }
+            }
         }
 
         return MailMailbox::query()->create([
@@ -145,6 +153,10 @@ final class MailManager
 
         if (! filter_var($destination, FILTER_VALIDATE_EMAIL)) {
             throw new InvalidArgumentException('Destination alias invalide.');
+        }
+
+        if (PHP_OS_FAMILY === 'Linux') {
+            $this->runScript('mail-mailbox.sh', ['alias', $domain->domain, $source, $destination]);
         }
 
         return MailAlias::query()->create([

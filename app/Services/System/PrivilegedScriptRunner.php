@@ -6,6 +6,7 @@ namespace App\Services\System;
 
 use App\Contracts\SystemExecutorInterface;
 use App\DTOs\ProcessResult;
+use App\Support\PrivilegedScripts;
 
 final class PrivilegedScriptRunner
 {
@@ -21,6 +22,10 @@ final class PrivilegedScriptRunner
     {
         if (! is_file($script)) {
             return ProcessResult::failure("Script introuvable: {$script}", 127);
+        }
+
+        if (! PrivilegedScripts::isAllowed($script)) {
+            return ProcessResult::failure('Script agent non autorisé: '.basename($script), 126);
         }
 
         $scriptPath = realpath($script) ?: $script;

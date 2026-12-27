@@ -78,6 +78,24 @@ PY
         rm -rf "${TARGET}"
         echo "OK:deleted"
         ;;
+    chmod)
+        MODE="${PAYLOAD_B64:-644}"
+        [[ "${MODE}" =~ ^[0-7]{3,4}$ ]] || { echo "mode invalide" >&2; exit 1; }
+        chmod "${MODE}" "${TARGET}"
+        echo "OK:chmod"
+        ;;
+    upload)
+        SRC="${PAYLOAD_B64}"
+        case "${SRC}" in
+            */storage/app/tmp/upload-*|*/storage/app/livewire-tmp/*) ;;
+            *) echo "source hors jail" >&2; exit 1 ;;
+        esac
+        [[ -f "${SRC}" ]] || { echo "fichier source introuvable" >&2; exit 1; }
+        mkdir -p "$(dirname "${TARGET}")"
+        cp "${SRC}" "${TARGET}"
+        rm -f "${SRC}"
+        echo "OK:uploaded"
+        ;;
     *)
         echo "Action inconnue" >&2
         exit 1

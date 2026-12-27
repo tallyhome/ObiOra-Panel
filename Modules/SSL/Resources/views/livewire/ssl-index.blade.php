@@ -18,6 +18,27 @@
         <div class="alert alert-warning">{{ $error }}</div>
     @endif
 
+    @can('modules.manage')
+    <div class="card obiora-card mb-4">
+        <div class="card-body">
+            <h2 class="h6">Émettre un certificat Let's Encrypt</h2>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small" for="ssl-dom">Domaine</label>
+                    <input id="ssl-dom" wire:model="issueDomain" class="form-control form-control-sm" placeholder="example.com">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small" for="ssl-em">Email</label>
+                    <input id="ssl-em" wire:model="issueEmail" type="email" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <button type="button" wire:click="issue" class="btn btn-primary btn-sm">Émettre</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endcan
+
     <div class="card obiora-card">
         <div class="table-responsive">
             <table class="table table-hover mb-0">

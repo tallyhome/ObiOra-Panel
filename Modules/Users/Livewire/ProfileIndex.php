@@ -7,6 +7,7 @@ namespace Modules\Users\Livewire;
 use App\Services\Auth\TotpService;
 use App\Services\Infrastructure\PanelUserManager;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -25,6 +26,8 @@ final class ProfileIndex extends Component
     public string $password_confirmation = '';
 
     public string $twoFactorCode = '';
+
+    public string $twoFactorPassword = '';
 
     public ?string $pendingTwoFactorSecret = null;
 
@@ -112,12 +115,24 @@ final class ProfileIndex extends Component
     {
         $user = Auth::user();
         abort_if($user === null, 403);
+
+        $this->validate([
+            'twoFactorPassword' => 'required|string',
+        ]);
+
+        if (! Hash::check($this->twoFactorPassword, (string) $user->password)) {
+            $this->addError('twoFactorPassword', 'Mot de passe incorrect.');
+
+            return;
+        }
+
         $user->forceFill([
             'two_factor_secret' => null,
             'two_factor_confirmed_at' => null,
             'two_factor_recovery_codes' => null,
         ])->save();
         $this->recoveryCodes = [];
+        $this->twoFactorPassword = '';
         $this->dispatch('notify', type: 'info', message: '2FA désactivée.');
     }
 

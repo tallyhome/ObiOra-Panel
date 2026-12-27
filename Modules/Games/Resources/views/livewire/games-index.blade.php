@@ -1,7 +1,7 @@
 <div>
     <div class="mb-4">
         <h1 class="h3 mb-1">Serveurs de jeu</h1>
-        <p class="text-muted mb-0">Eggs (modèles) + allocations IP:port — conteneurs Docker, style Pterodactyl simplifié</p>
+        <p class="text-muted mb-0">Eggs + allocations — Docker isolé (réseau dédié, cap-drop, no-new-privileges, limites RAM/PID, volume jail)</p>
     </div>
 
     <div class="row g-3 mb-4">
@@ -102,6 +102,10 @@
                                 @can('games.manage')
                                 <button type="button" class="btn btn-sm btn-outline-success" wire:click="start({{ $gs->id }})">Start</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" wire:click="stop({{ $gs->id }})">Stop</button>
+                                <button type="button" class="btn btn-sm btn-outline-info" wire:click="console({{ $gs->id }})">Logs</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" wire:click="backupServer({{ $gs->id }})">Backup</button>
+                                <button type="button" class="btn btn-sm btn-outline-warning" wire:click="reinstallServer({{ $gs->id }})">Réinstall</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" wire:click="sftpServer({{ $gs->id }})">SFTP</button>
                                 <button type="button" class="btn btn-sm btn-outline-danger" wire:click="deleteServer({{ $gs->id }})">Suppr.</button>
                                 @endcan
                             </td>
@@ -113,4 +117,27 @@
             </table>
         </div>
     </div>
+
+    @if($consoleOutput !== '')
+        <pre class="small bg-dark text-light p-3 mt-3" style="max-height:240px;overflow:auto">{{ $consoleOutput }}</pre>
+    @endif
+    @if($sftpHint !== '')
+        <div class="alert alert-warning mt-3 font-monospace small">{{ $sftpHint }}</div>
+    @endif
+    @can('games.manage')
+    <div class="card obiora-card mt-3">
+        <div class="card-body">
+            <label class="form-label" for="egg-env">Variables d’egg (JSON)</label>
+            <select wire:model="envServerId" class="form-select form-select-sm mb-2">
+                <option value="">— serveur —</option>
+                @foreach($gameServers as $gs)
+                    <option value="{{ $gs->id }}">{{ $gs->name }}</option>
+                @endforeach
+            </select>
+            <textarea id="egg-env" wire:model="envJson" class="form-control font-monospace" rows="4"></textarea>
+            @error('envJson') <div class="text-danger small">{{ $message }}</div> @enderror
+            <button type="button" class="btn btn-sm btn-primary mt-2" wire:click="saveEnv">Enregistrer (prise en compte au Start / réinstall)</button>
+        </div>
+    </div>
+    @endcan
 </div>

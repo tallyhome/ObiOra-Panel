@@ -72,8 +72,11 @@ final class TotpService
         $remaining = [];
         $ok = false;
 
+        $peppered = $this->hashRecoveryCode($plain);
+        $legacy = hash('sha256', $plain);
+
         foreach ($hashedCodes as $hash) {
-            if (! $ok && hash_equals((string) $hash, hash('sha256', $plain))) {
+            if (! $ok && (hash_equals((string) $hash, $peppered) || hash_equals((string) $hash, $legacy))) {
                 $ok = true;
 
                 continue;
@@ -91,7 +94,12 @@ final class TotpService
      */
     public function hashRecoveryCodes(array $codes): array
     {
-        return array_map(fn (string $code): string => hash('sha256', strtoupper($code)), $codes);
+        return array_map(fn (string $code): string => $this->hashRecoveryCode($code), $codes);
+    }
+
+    public function hashRecoveryCode(string $code): string
+    {
+        return hash_hmac('sha256', strtoupper($code), (string) config('app.key'));
     }
 
     private function hotp(string $secret, int $counter): string

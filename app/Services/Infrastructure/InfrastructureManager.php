@@ -95,8 +95,73 @@ final class InfrastructureManager
     }
 
     /**
+     * @return array{success: bool, message: string}
+     */
+    public function sslIssue(string $domain, string $email): array
+    {
+        return $this->runOkScript('ssl-issue.sh', [$domain, $email]);
+    }
+
+    /**
+     * @return array{success: bool, message: string}
+     */
+    public function ftpUser(string $action, string $user = '', string $passFile = '', string $home = '/var/www'): array
+    {
+        $args = [$action];
+        if ($user !== '') {
+            $args[] = $user;
+            $args[] = $passFile;
+            $args[] = $home;
+        }
+
+        if ($action === 'list') {
+            return ['success' => true, 'message' => json_encode($this->runJsonScript('ftp-user.sh'))];
+        }
+
+        return $this->runOkScript('ftp-user.sh', $args);
+    }
+
+    /**
      * @return array<string, mixed>
      */
+    public function ftpUsers(): array
+    {
+        $data = $this->runJsonScript('ftp-user.sh', ['list']);
+
+        return array_is_list($data) ? ['users' => $data] : $data;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function dnsZones(): array
+    {
+        $data = $this->runJsonScript('dns-zone.sh', ['list']);
+
+        return array_is_list($data) ? ['zones' => $data] : $data;
+    }
+
+    /**
+     * @return array{success: bool, message: string}
+     */
+    public function dnsAction(string $action, string $zone, string $record = ''): array
+    {
+        return $this->runOkScript('dns-zone.sh', array_values(array_filter([$action, $zone, $record], fn ($v) => $v !== '')));
+    }
+
+    /**
+     * @return array{success: bool, message: string}
+     */
+    public function apacheVhost(string $action, string $domain, string $root = ''): array
+    {
+        $args = [$action, $domain];
+        if ($root !== '') {
+            $args[] = $root;
+        }
+
+        return $this->runOkScript('apache-vhost.sh', $args);
+    }
+
     public function phpVersions(): array
     {
         return $this->runJsonScript('php-versions.sh');
@@ -176,13 +241,16 @@ final class InfrastructureManager
     /**
      * @return array<string, mixed>
      */
-    private function runJsonScript(string $script): array
+    /**
+     * @param  list<string>  $args
+     */
+    private function runJsonScript(string $script, array $args = []): array
     {
         if (PHP_OS_FAMILY !== 'Linux') {
             return ['offline' => true, 'message' => 'Disponible sur le serveur Linux uniquement.'];
         }
 
-        $result = $this->scripts->run(base_path('agent/scripts/'.$script));
+        $result = $this->scripts->run(base_path('agent/scripts/'.$script), $args);
         $output = trim($result->output);
 
         if (! str_starts_with($output, 'OK:')) {

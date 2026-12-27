@@ -63,7 +63,7 @@ final class GameServerManager
             'container_name' => $container,
             'status' => 'stopped',
             'memory_mb' => $memory,
-            'env' => $egg->env ?? [],
+            'env' => is_array($data['env'] ?? null) ? $data['env'] : ($egg->env ?? []),
         ]);
 
         $allocation->update(['assigned_game_server_id' => $game->id]);
@@ -92,12 +92,54 @@ final class GameServerManager
         $game->delete();
     }
 
-    private function runAction(GameServer $game, string $action): void
+    public function logs(GameServer $game): string
+    {
+        return $this->runAction($game, 'logs');
+    }
+
+    public function backup(GameServer $game): string
+    {
+        return $this->runAction($game, 'backup');
+    }
+
+    public function reinstall(GameServer $game): string
+    {
+        $out = $this->runAction($game, 'reinstall');
+        $game->update(['status' => 'running']);
+
+        return $out;
+    }
+
+    public function provisionSftp(GameServer $game): string
+    {
+        return $this->runAction($game, 'sftp');
+    }
+
+    /**
+     * @param  array<string, string>  $env
+     */
+    public function updateEnv(GameServer $game, array $env): void
+    {
+        $clean = [];
+        foreach ($env as $key => $value) {
+            if (preg_match('/^[A-Z][A-Z0-9_]*$/', (string) $key)) {
+                $clean[(string) $key] = (string) $value;
+            }
+        }
+        $game->update(['env' => $clean]);
+    }
+
+    private function runAction(GameServer $game, string $action): string
     {
         $game->loadMissing(['egg', 'allocation']);
 
         if (PHP_OS_FAMILY !== 'Linux') {
-            return;
+            return 'OK:dev';
+        }
+
+        $envLines = '';
+        foreach ($game->env ?? [] as $key => $value) {
+            $envLines .= $key.'='.$value."\n";
         }
 
         $args = [
@@ -106,14 +148,17 @@ final class GameServerManager
             (string) ($game->egg?->docker_image ?? ''),
             (string) ($game->allocation?->port ?? $game->egg?->default_port ?? 25565),
             (string) $game->memory_mb,
+            base64_encode($envLines),
         ];
 
         $result = $this->scripts->run(base_path('agent/scripts/game-server.sh'), $args, 180);
         $output = trim($result->output.$result->errorOutput);
 
-        if (! str_starts_with($output, 'OK:') && $action !== 'delete') {
+        if (! str_starts_with($output, 'OK:') && $action !== 'delete' && $action !== 'logs') {
             throw new InvalidArgumentException($output !== '' ? $output : "Échec {$action} serveur de jeu.");
         }
+
+        return $output;
     }
 
     /**

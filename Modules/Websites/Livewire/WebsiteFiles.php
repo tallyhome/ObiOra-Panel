@@ -9,11 +9,15 @@ use App\Services\Web\SiteFileManager;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 #[Title('Fichiers du site')]
 final class WebsiteFiles extends Component
 {
+    use WithFileUploads;
+
     public Website $website;
 
     public string $path = '';
@@ -23,6 +27,10 @@ final class WebsiteFiles extends Component
     public string $editorContents = '';
 
     public string $newFolder = '';
+
+    public string $chmodMode = '644';
+
+    public ?TemporaryUploadedFile $upload = null;
 
     public function mount(Website $website): void
     {
@@ -70,6 +78,31 @@ final class WebsiteFiles extends Component
             $this->editorContents = '';
         }
         $this->dispatch('notify', type: 'success', message: 'Supprimé.');
+    }
+
+    public function chmodPath(string $path, SiteFileManager $files): void
+    {
+        abort_unless(auth()->user()?->can('websites.manage'), 403);
+        $this->validate(['chmodMode' => 'required|regex:/^[0-7]{3,4}$/']);
+        $files->chmod($this->website, $path, $this->chmodMode);
+        $this->dispatch('notify', type: 'success', message: 'chmod '.$this->chmodMode);
+    }
+
+    public function uploadFile(SiteFileManager $files): void
+    {
+        abort_unless(auth()->user()?->can('websites.manage'), 403);
+        $this->validate(['upload' => 'required|file|max:8192']);
+        $name = preg_replace('/[^a-zA-Z0-9._-]/', '_', (string) $this->upload->getClientOriginalName()) ?: 'file.bin';
+        $rel = trim($this->path.'/'.$name, '/');
+        $tmpDir = storage_path('app/tmp');
+        if (! is_dir($tmpDir) && ! mkdir($tmpDir, 0750, true) && ! is_dir($tmpDir)) {
+            throw new \RuntimeException('Impossible de créer le dossier temporaire.');
+        }
+        $absolute = $tmpDir.'/upload-'.bin2hex(random_bytes(6)).'-'.$name;
+        copy((string) $this->upload->getRealPath(), $absolute);
+        $files->upload($this->website, $rel, $absolute);
+        $this->upload = null;
+        $this->dispatch('notify', type: 'success', message: 'Fichier envoyé.');
     }
 
     public function render(SiteFileManager $files)

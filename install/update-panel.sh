@@ -256,9 +256,11 @@ if [[ -f VERSION ]]; then
     chown "${OBIORA_USER}:${OBIORA_GROUP}" "${OBIORA_INSTALL_DIR}/storage/app/.composer-install-version" 2>/dev/null || true
 fi
 
-echo "[3b/8] migrations base de données…"
-progress 46 "Application des migrations…"
+echo "[3b/8] migrations base de données (automatique, sans SSH)…"
+progress 46 "Migrations base de données (aucune action SSH requise)…"
 sudo -u "${OBIORA_USER}" php artisan migrate --force
+# Sessions chiffrées en prod (invalide les cookies existants une fois).
+grep -q '^SESSION_ENCRYPT=' .env 2>/dev/null && sed -i 's/^SESSION_ENCRYPT=.*/SESSION_ENCRYPT=true/' .env || echo 'SESSION_ENCRYPT=true' >> .env
 
 echo "[4/8] assets frontend..."
 if command -v npm &>/dev/null && [[ -f package.json ]]; then
@@ -366,6 +368,9 @@ if [[ -f "${OBIORA_INSTALL_DIR}/install/lib/reverb.sh" ]]; then
     append_reverb_nginx
 fi
 
+if [[ -x "${OBIORA_INSTALL_DIR}/agent/scripts/nginx-security-headers.sh" ]]; then
+    bash "${OBIORA_INSTALL_DIR}/agent/scripts/nginx-security-headers.sh" >/dev/null 2>&1 || true
+fi
 systemctl reload nginx 2>/dev/null || true
 
 if [[ -f "${OBIORA_INSTALL_DIR}/install/lib/scheduler.sh" ]]; then

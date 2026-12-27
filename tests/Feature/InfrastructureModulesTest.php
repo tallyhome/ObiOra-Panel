@@ -68,5 +68,9 @@ final class InfrastructureModulesTest extends TestCase
         $this->actingAs($user)->get(route('games.index'))->assertOk()->assertSee('Serveurs de jeu', false);
         $this->actingAs($user)->get(route('cluster.index'))->assertOk();
         $this->actingAs($user)->get(route('virtualizor.index'))->assertOk();
+        $this->actingAs($user)->get(route('ftp.index'))->assertOk();
+        $this->actingAs($user)->get(route('dns.index'))->assertOk();
+        $this->actingAs($user)->get(route('apache.index'))->assertOk();
+        $this->actingAs($user)->get(route('ssl.index'))->assertOk()->assertSee('Émettre', false);
     }
 }

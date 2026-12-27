@@ -4,6 +4,17 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.2.0 - 2026-12-27
+
+### Production — mail, jeux isolés, infra writable, durcissement
+
+- **MAJ** : `migrate --force` reste dans `update-panel.sh` (aucune action SSH) ; UI Licence & MAJ le rappelle
+- **Mail** : maps Postfix/Dovecot, `doveadm pw`, mot de passe via fichier jail (plus d’argv), quotas, vhost webmail, SPF/DMARC
+- **Jeux** : réseau Docker dédié, cap-drop, no-new-privileges, limites RAM/PID, volume jail, logs, backup, réinstall, SFTP, variables d’egg
+- **Infra** : comptes FTP, zones DNS, vhosts Apache, émission SSL, promotion cluster, create/rebuild Virtualizor
+- **Fichiers** : upload 8 Mo, chmod
+- **Sécu** : allowlist scripts agent, 2FA désactivation avec mot de passe, `SESSION_ENCRYPT=true`, HSTS/CSP, clé Virtualizor chiffrée, codes 2FA HMAC-SHA256 (pepper APP_KEY)
+
 ## v4.1.0 - 2026-12-27
 
 ### Panel v4.1 — sécurité, UI métier, mail et jeux

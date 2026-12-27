@@ -27,7 +27,10 @@
                                 <button type="button" class="btn btn-link p-0" wire:click="openFile('{{ $entry['path'] }}')">📄 {{ $entry['name'] }}</button>
                             @endif
                             @can('websites.manage')
-                            <button type="button" class="btn btn-sm btn-outline-danger" wire:click="deletePath('{{ $entry['path'] }}')">×</button>
+                            <span class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" wire:click="chmodPath('{{ $entry['path'] }}')">chmod</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" wire:click="deletePath('{{ $entry['path'] }}')">×</button>
+                            </span>
                             @endcan
                         </div>
                     @endforeach
@@ -35,10 +38,15 @@
                 @can('websites.manage')
                 <div class="card-body">
                     <label class="form-label small" for="new-folder">Nouveau dossier</label>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex gap-2 mb-2">
                         <input id="new-folder" wire:model="newFolder" class="form-control form-control-sm">
                         <button type="button" wire:click="mkdir" class="btn btn-sm btn-primary">Créer</button>
                     </div>
+                    <label class="form-label small" for="chmod-mode">chmod</label>
+                    <input id="chmod-mode" wire:model="chmodMode" class="form-control form-control-sm mb-2" style="max-width:6rem">
+                    <label class="form-label small" for="up">Upload (8 Mo max)</label>
+                    <input id="up" type="file" wire:model="upload" class="form-control form-control-sm">
+                    <button type="button" class="btn btn-sm btn-outline-primary mt-2" wire:click="uploadFile">Envoyer</button>
                 </div>
                 @endcan
             </div>
@@ -53,7 +61,7 @@
                         <button type="button" class="btn btn-primary btn-sm mt-2" wire:click="saveFile">Enregistrer</button>
                         @endcan
                     @else
-                        <p class="text-muted mb-0">Sélectionnez un fichier (256 Ko max).</p>
+                        <p class="text-muted mb-0">Sélectionnez un fichier (8 Mo max dans l’éditeur / upload).</p>
                     @endif
                 </div>
             </div>

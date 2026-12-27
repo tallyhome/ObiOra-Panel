@@ -90,6 +90,7 @@
             <div class="card obiora-card h-100">
                 <div class="card-body">
                     <h2 class="h5 mb-3">Mises à jour du panel</h2>
+                    <p class="small text-muted">Composer, <strong>migrations</strong>, assets et caches passent automatiquement — pas besoin de SSH ni de <code>php artisan migrate</code>.</p>
 
                     <dl class="row small mb-3">
                         <dt class="col-sm-5">Version installée</dt>

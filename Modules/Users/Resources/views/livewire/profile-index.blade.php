@@ -70,6 +70,11 @@
         <div class="card-body">
             @if($twoFactorEnabled)
                 <p class="small text-muted">Google Authenticator, Aegis, 1Password…</p>
+                <div class="mb-2" style="max-width:16rem">
+                    <label class="form-label" for="tf-pass">Mot de passe actuel</label>
+                    <input id="tf-pass" type="password" wire:model="twoFactorPassword" class="form-control form-control-sm" autocomplete="current-password">
+                    @error('twoFactorPassword') <div class="text-danger small">{{ $message }}</div> @enderror
+                </div>
                 <button type="button" class="btn btn-outline-danger btn-sm" wire:click="disableTwoFactor">Désactiver la 2FA</button>
             @elseif($pendingTwoFactorSecret)
                 <p class="small">Ajoutez cette clé dans votre application, puis validez un code.</p>

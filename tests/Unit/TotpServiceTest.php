@@ -50,4 +50,17 @@ final class TotpServiceTest extends TestCase
         $replay = $totp->consumeRecoveryCode($first['remaining'], $codes[0]);
         $this->assertFalse($replay['ok']);
     }
+
+    public function test_recovery_codes_are_peppered_with_app_key(): void
+    {
+        $totp = new TotpService;
+        $codes = $totp->generateRecoveryCodes(1);
+        $hashed = $totp->hashRecoveryCodes($codes);
+
+        $this->assertNotSame(hash('sha256', strtoupper($codes[0])), $hashed[0]);
+        $this->assertSame(
+            hash_hmac('sha256', strtoupper($codes[0]), (string) config('app.key')),
+            $hashed[0],
+        );
+    }
 }

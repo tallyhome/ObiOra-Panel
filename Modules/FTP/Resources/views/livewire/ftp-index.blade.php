@@ -38,4 +38,30 @@
             </table>
         </div>
     </div>
+
+    <div class="card obiora-card mt-4">
+        <div class="card-header">Comptes FTP</div>
+        <div class="card-body">
+            @can('modules.manage')
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-3"><input wire:model="ftpUser" class="form-control form-control-sm" placeholder="utilisateur"></div>
+                <div class="col-md-3"><input wire:model="ftpPassword" type="password" class="form-control form-control-sm" placeholder="mot de passe"></div>
+                <div class="col-md-4"><input wire:model="ftpHome" class="form-control form-control-sm" placeholder="/var/www/…"></div>
+                <div class="col-md-2"><button type="button" wire:click="createUser" class="btn btn-sm btn-primary">Créer</button></div>
+            </div>
+            @endcan
+            <ul class="list-unstyled mb-0 small">
+                @forelse($users as $u)
+                    <li class="d-flex justify-content-between">
+                        <span>{{ $u['user'] ?? '' }}</span>
+                        @can('modules.manage')
+                        <button type="button" class="btn btn-sm btn-outline-danger" wire:click="deleteUser('{{ $u['user'] ?? '' }}')">×</button>
+                        @endcan
+                    </li>
+                @empty
+                    <li class="text-muted">Aucun compte listé.</li>
+                @endforelse
+            </ul>
+        </div>
+    </div>
 </div>

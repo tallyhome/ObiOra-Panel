@@ -13,15 +13,30 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Clé API</label>
-                    <input wire:model="apiKey" type="password" class="form-control obiora-input">
+                    <input wire:model="apiKey" type="password" class="form-control obiora-input" placeholder="Laisser vide pour conserver" autocomplete="new-password">
                 </div>
                 @can('modules.manage')
                     <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
                 @endcan
             </form>
-            <p class="text-muted small mt-3 mb-0">Les VPS listés viennent de l’API Virtualizor (lecture). Le create/rebuild reste côté Virtualizor.</p>
+            <p class="text-muted small mt-3 mb-0">La clé API est chiffrée (coffre Laravel). Rebuild/create passent par l’API.</p>
         </div>
     </div>
+
+    @can('modules.manage')
+    <div class="card obiora-card mt-4">
+        <div class="card-header">Créer un VPS</div>
+        <div class="card-body">
+            <div class="row g-2">
+                <div class="col-md-3"><input wire:model="newHostname" class="form-control form-control-sm" placeholder="hostname"></div>
+                <div class="col-md-2"><input wire:model="newRam" type="number" class="form-control form-control-sm" placeholder="RAM Mo"></div>
+                <div class="col-md-2"><input wire:model="newDisk" type="number" class="form-control form-control-sm" placeholder="Disque Go"></div>
+                <div class="col-md-3"><input wire:model="newPassword" type="password" class="form-control form-control-sm" placeholder="root password"></div>
+                <div class="col-md-2"><button type="button" wire:click="createVps" class="btn btn-sm btn-primary">Créer</button></div>
+            </div>
+        </div>
+    </div>
+    @endcan
 
     @if(!empty($vpsList['configured']))
         <div class="card obiora-card mt-4">
@@ -32,7 +47,7 @@
                 @endif
                 <div class="table-responsive">
                     <table class="table table-sm mb-0">
-                        <thead><tr><th>ID</th><th>Hostname</th><th>IP</th><th>Statut</th></tr></thead>
+                        <thead><tr><th>ID</th><th>Hostname</th><th>IP</th><th>Statut</th><th></th></tr></thead>
                         <tbody>
                             @forelse($vpsList['vps'] as $vps)
                                 <tr>
@@ -40,9 +55,14 @@
                                     <td>{{ $vps['hostname'] }}</td>
                                     <td class="font-monospace">{{ $vps['ip'] }}</td>
                                     <td>{{ $vps['status'] }}</td>
+                                    <td>
+                                        @can('modules.manage')
+                                        <button type="button" class="btn btn-sm btn-outline-warning" wire:click="rebuild('{{ $vps['id'] }}')">Rebuild</button>
+                                        @endcan
+                                    </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="text-muted">Aucun VPS renvoyé par l’API.</td></tr>
+                                <tr><td colspan="5" class="text-muted">Aucun VPS renvoyé par l’API.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

@@ -86,14 +86,19 @@
                         </ul>
                     </div>
                 </div>
-                @if($selected->dkim_public_key)
                 <div class="card obiora-card">
-                    <div class="card-header">Enregistrement DNS DKIM ({{ $selected->dkim_selector }}._domainkey)</div>
+                    <div class="card-header">DNS — DKIM / SPF / DMARC</div>
                     <div class="card-body">
-                        <pre class="small mb-0">{{ $selected->dkim_public_key }}</pre>
+                        @if($selected->dkim_public_key)
+                            <p class="small mb-1"><strong>{{ $selected->dkim_selector }}._domainkey.{{ $selected->domain }}</strong> TXT</p>
+                            <pre class="small">{{ $selected->dkim_public_key }}</pre>
+                        @endif
+                        <p class="small mb-1"><strong>{{ $selected->domain }}</strong> TXT (SPF)</p>
+                        <pre class="small">v=spf1 mx a -all</pre>
+                        <p class="small mb-1"><strong>_dmarc.{{ $selected->domain }}</strong> TXT</p>
+                        <pre class="small mb-0">v=DMARC1; p=quarantine; rua=mailto:postmaster@{{ $selected->domain }}</pre>
                     </div>
                 </div>
-                @endif
             @endif
         </div>
     </div>

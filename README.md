@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Version actuelle : v4.1.0</strong>
+  <strong>Version actuelle : v4.2.0</strong>
 </p>
 
 ## Aperçu
@@ -76,13 +76,15 @@ Voir [docs/architecture/PHASE-2.md](docs/architecture/PHASE-2.md)
 
 ## Mise à jour serveur
 
-La voie officielle est **Licence & MAJ** dans le panel (queue + `install/update-panel.sh`). En SSH, exemple pour passer à v4.1.0 :
+La voie officielle est **Licence & MAJ** dans le panel. Le script `install/update-panel.sh` applique **composer, `php artisan migrate --force`, assets et post-deploy** — aucun accès SSH/root n’est requis pour l’utilisateur.
+
+En secours (hébergeur / ops uniquement) :
 
 ```bash
 cd /opt/obiora-panel
 git fetch --tags origin
-git checkout -f v4.1.0
-bash install/update-panel.sh 0 4.1.0
+git checkout -f v4.2.0
+bash install/update-panel.sh 0 4.2.0
 ```
 
 Ne pas `systemctl restart php-fpm` ni `systemctl restart obiora-queue` pendant la MAJ (502 Livewire / job tué). Le script utilise `reload` via `update-recover.sh`.
@@ -121,6 +123,7 @@ php artisan serve
 | **12** | **v2.0.1** | **Assistant IA + sidebar Infrastructure repliable** |
 | **13** | **v2.1.0** | **Modules métier Infrastructure, Doctor/Suite, IA enrichie** |
 | **14** | **v4.1.0** | **2FA, UI SSL/Firewall/Nginx/PHP, backups planifiés, mail, jeux** |
+| **15** | **v4.2.0** | **Mail maps/quotas/SPF, jeux isolés, FTP/DNS/Apache/SSL, durcissement** |
 
 ## Documentation
 

@@ -38,4 +38,17 @@
             </table>
         </div>
     </div>
+
+    @can('modules.manage')
+    <div class="card obiora-card mt-4">
+        <div class="card-body">
+            <h2 class="h6">Créer / activer un vhost</h2>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-4"><input wire:model="vhostDomain" class="form-control form-control-sm" placeholder="site.example.com"></div>
+                <div class="col-md-5"><input wire:model="vhostRoot" class="form-control form-control-sm" placeholder="/var/www/site.example.com/public"></div>
+                <div class="col-md-3"><button type="button" wire:click="saveVhost" class="btn btn-sm btn-primary">Écrire & activer</button></div>
+            </div>
+        </div>
+    </div>
+    @endcan
 </div>

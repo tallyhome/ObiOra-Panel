@@ -57,6 +57,8 @@ setup_laravel() {
     sed -i "s|^APP_NAME=.*|APP_NAME=\"ObiOra Panel\"|" .env
     sed -i "s|^APP_ENV=.*|APP_ENV=production|" .env
     sed -i "s|^APP_DEBUG=.*|APP_DEBUG=false|" .env
+    sed -i "s|^SESSION_ENCRYPT=.*|SESSION_ENCRYPT=true|" .env
+    grep -q '^SESSION_ENCRYPT=' .env || echo 'SESSION_ENCRYPT=true' >> .env
     sed -i "s|^APP_URL=.*|APP_URL=${app_url}|" .env
     sed -i "s|^APP_TIMEZONE=.*|APP_TIMEZONE=Europe/Paris|" .env
     sed -i "s|^OBIORA_DEFAULT_TIMEZONE=.*|OBIORA_DEFAULT_TIMEZONE=Europe/Paris|" .env

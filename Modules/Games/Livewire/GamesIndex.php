@@ -29,6 +29,14 @@ final class GamesIndex extends Component
 
     public string $memoryMb = '2048';
 
+    public string $envJson = '{}';
+
+    public string $envServerId = '';
+
+    public string $consoleOutput = '';
+
+    public string $sftpHint = '';
+
     public function mount(GameServerManager $games): void
     {
         abort_unless(auth()->user()?->can('games.view'), 403);
@@ -59,12 +67,17 @@ final class GamesIndex extends Component
             'allocationId' => 'required|integer',
             'memoryMb' => 'required|integer|min:256|max:65536',
         ]);
-        $games->createServer($server, [
+        $payload = [
             'name' => $this->serverName,
             'egg_id' => (int) $this->eggId,
             'allocation_id' => (int) $this->allocationId,
             'memory_mb' => (int) $this->memoryMb,
-        ]);
+        ];
+        $decoded = json_decode($this->envJson, true);
+        if (is_array($decoded) && $decoded !== []) {
+            $payload['env'] = $decoded;
+        }
+        $games->createServer($server, $payload);
         $this->serverName = '';
         $this->dispatch('notify', type: 'success', message: 'Serveur de jeu créé.');
     }
@@ -88,6 +101,47 @@ final class GamesIndex extends Component
         abort_unless(auth()->user()?->can('games.manage'), 403);
         $games->delete(GameServer::query()->findOrFail($id));
         $this->dispatch('notify', type: 'success', message: 'Serveur supprimé.');
+    }
+
+    public function console(int $id, GameServerManager $games): void
+    {
+        abort_unless(auth()->user()?->can('games.view'), 403);
+        $this->consoleOutput = $games->logs(GameServer::query()->findOrFail($id));
+    }
+
+    public function backupServer(int $id, GameServerManager $games): void
+    {
+        abort_unless(auth()->user()?->can('games.manage'), 403);
+        $out = $games->backup(GameServer::query()->findOrFail($id));
+        $this->dispatch('notify', type: 'success', message: $out);
+    }
+
+    public function reinstallServer(int $id, GameServerManager $games): void
+    {
+        abort_unless(auth()->user()?->can('games.manage'), 403);
+        $games->reinstall(GameServer::query()->findOrFail($id));
+        $this->dispatch('notify', type: 'success', message: 'Réinstall demandé (isolation Docker conservée).');
+    }
+
+    public function sftpServer(int $id, GameServerManager $games): void
+    {
+        abort_unless(auth()->user()?->can('games.manage'), 403);
+        $this->sftpHint = $games->provisionSftp(GameServer::query()->findOrFail($id));
+        $this->dispatch('notify', type: 'info', message: 'Compte SFTP créé — copiez les identifiants affichés.');
+    }
+
+    public function saveEnv(GameServerManager $games): void
+    {
+        abort_unless(auth()->user()?->can('games.manage'), 403);
+        $this->validate(['envServerId' => 'required|integer']);
+        $decoded = json_decode($this->envJson, true);
+        if (! is_array($decoded)) {
+            $this->addError('envJson', 'JSON invalide.');
+
+            return;
+        }
+        $games->updateEnv(GameServer::query()->findOrFail((int) $this->envServerId), $decoded);
+        $this->dispatch('notify', type: 'success', message: 'Variables d’egg enregistrées (appliquées au prochain start).');
     }
 
     public function render(ServerManager $servers)

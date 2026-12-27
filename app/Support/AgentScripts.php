@@ -31,6 +31,13 @@ final class AgentScripts
             ['agent/bin/obiOra-agent'],
         );
 
+        $scriptsDir = $root.DIRECTORY_SEPARATOR.'agent'.DIRECTORY_SEPARATOR.'scripts';
+        if (is_dir($scriptsDir)) {
+            foreach (glob($scriptsDir.DIRECTORY_SEPARATOR.'*.sh') ?: [] as $script) {
+                @chmod($script, 0755);
+            }
+        }
+
         foreach ($paths as $relative) {
             $path = $root.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
 

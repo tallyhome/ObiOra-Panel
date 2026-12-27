@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Virtualizor;
 
 use App\Models\Setting;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 
 final class VirtualizorClient
@@ -69,15 +70,85 @@ final class VirtualizorClient
         }
     }
 
+    /**
+     * @return array{success: bool, message: string}
+     */
+    public function createVps(string $hostname, int $ramMb, int $diskGb, string $password): array
+    {
+        return $this->mutate('addvs', [
+            'hostname' => $hostname,
+            'ram' => $ramMb,
+            'disk' => $diskGb,
+            'passwd' => $password,
+        ]);
+    }
+
+    /**
+     * @return array{success: bool, message: string}
+     */
+    public function rebuildVps(string $vpsId): array
+    {
+        return $this->mutate('rebuild', ['vpsid' => $vpsId]);
+    }
+
+    public function storeApiKey(string $url, string $key): void
+    {
+        Setting::query()->updateOrCreate(
+            ['group' => 'virtualizor', 'key' => 'virtualizor.api_url'],
+            ['value' => ['url' => $url], 'is_public' => false],
+        );
+
+        if ($key !== '') {
+            Setting::query()->updateOrCreate(
+                ['group' => 'virtualizor', 'key' => 'virtualizor.api_key'],
+                ['value' => ['key' => 'enc:'.Crypt::encryptString($key)], 'is_public' => false],
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, scalar>  $params
+     * @return array{success: bool, message: string}
+     */
+    private function mutate(string $act, array $params): array
+    {
+        $url = $this->setting('virtualizor.api_url');
+        $key = $this->setting('virtualizor.api_key');
+        if ($url === '' || $key === '') {
+            return ['success' => false, 'message' => 'API Virtualizor non configurée.'];
+        }
+
+        try {
+            $response = Http::timeout(30)->asForm()->post(rtrim($url, '/').'/index.php', array_merge([
+                'act' => $act,
+                'api' => 'json',
+                'apikey' => $key,
+            ], $params));
+
+            if (! $response->successful()) {
+                return ['success' => false, 'message' => 'HTTP '.$response->status()];
+            }
+
+            return ['success' => true, 'message' => 'Requête Virtualizor envoyée.'];
+        } catch (\Throwable $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
+
     private function setting(string $key): string
     {
         $row = Setting::query()->where('key', $key)->first();
         $value = $row?->value;
+        $raw = is_array($value) ? (string) ($value['url'] ?? $value['key'] ?? '') : (string) ($value ?? '');
 
-        if (is_array($value)) {
-            return (string) ($value['url'] ?? $value['key'] ?? '');
+        if ($key === 'virtualizor.api_key' && str_starts_with($raw, 'enc:')) {
+            try {
+                return Crypt::decryptString(substr($raw, 4));
+            } catch (\Throwable) {
+                return '';
+            }
         }
 
-        return (string) ($value ?? '');
+        return $raw;
     }
 }
