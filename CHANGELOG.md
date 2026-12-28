@@ -12,6 +12,16 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 - **Correctif** : signal régulier pendant le script, délai porté à 12 min, erreur visible si le worker meurt ou si `obiora-queue` ne démarre pas
 - **Rapport** : un score inférieur à 70 % n'efface plus le JSON Doctor (exit code 1)
 
+## v4.4.2 - 2026-12-28
+
+### Stockage CrashHunter — la file d'envoi ne se recopie plus
+
+- **Spool** : un seul fichier par envoi. Les anciennes copies du même envoi sont retirées, la plus récente reste. Au-delà du plafond (1 fichier d'événements, 3 de snapshots, 30 rapports, 30 incidents), la simulation les propose à la suppression.
+- **Incidents** : 15 minutes entre deux captures d'urgence. L'échantillonnage toutes les 5 secondes et le ring continuent. `cooldown_seconds: 0` retrouve l'ancien rythme.
+- **Événements** : le journal JSONL est réécrit pour ne garder que les 10 000 derniers. L'ingest panel enregistre le lot en une passe et ignore les doublons.
+- **Crash Analyzer** : les dossiers de rapports de plus de 7 jours sont purgés. Les métriques SQLite restent à 60 minutes.
+- **Production** : la rétention générale reste en simulation. Déployer le démon compacte les copies redondantes du spool. Les gros TAR ne sont pas supprimés tant que « Appliquer » n'est pas utilisé, après contrôle de la liste.
+
 ## v4.4.0 - 2026-12-28
 
 ### Stockage CrashHunter — quota, rétention, dry-run

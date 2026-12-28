@@ -51,6 +51,24 @@ def test_preview_lists_expired_spool_and_skips_fresh_file(tmp_path: Path) -> Non
     assert old.exists()
 
 
+def test_preview_lists_duplicate_spool_and_keeps_newest(tmp_path: Path) -> None:
+    spool = tmp_path / "data" / "spool"
+    spool.mkdir(parents=True)
+    older = spool / "events_crash-hunter_events_aaaa1111.json"
+    newer = spool / "events_crash-hunter_events.json"
+    older.write_text("{}", encoding="utf-8")
+    newer.write_text("{}", encoding="utf-8")
+    _old(older, 10_000)
+    _old(newer, 5_000)
+
+    planned = _manager(tmp_path).plan()
+    paths = [item["path"] for item in planned["candidates"]]
+
+    assert str(older) in paths
+    assert str(newer) not in paths
+    assert older.exists()
+
+
 def test_apply_deletes_old_bundles_beyond_keep_and_keeps_newest(tmp_path: Path) -> None:
     bundles = tmp_path / "bundles"
     bundles.mkdir()

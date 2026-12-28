@@ -16,7 +16,7 @@ from crash_analyzer.boot_journal import collect_boot_journal_snapshot
 from crash_analyzer.collectors import build_collectors
 from crash_analyzer.config import CrashAnalyzerConfig
 from crash_analyzer.detectors import EventDetector
-from crash_analyzer.reporters import ReportGenerator
+from crash_analyzer.reporters import ReportGenerator, prune_report_directories
 from crash_analyzer.storage import create_storage
 
 logger = logging.getLogger("crash_analyzer")
@@ -136,8 +136,12 @@ class CrashAnalyzerDaemon:
 
         if self._cycle % 60 == 0:
             pruned = self.storage.prune_old(self.config.retention_seconds())
-            if pruned:
-                logger.debug("Purge: %d entrées supprimées", pruned)
+            removed = prune_report_directories(
+                self.config.reports_dir,
+                self.config.reports_retention_seconds(),
+            )
+            if pruned or removed:
+                logger.debug("Purge: %d métriques, %d rapports", pruned, removed)
 
     def _push_metrics_batch(self, batch: dict[str, dict[str, Any]], sampled_at: float) -> None:
         if not self.config.panel_url or not self.config.agent_token:

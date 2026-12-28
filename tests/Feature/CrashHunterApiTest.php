@@ -154,18 +154,20 @@ final class CrashHunterApiTest extends TestCase
     public function test_crash_hunter_events_ingest(): void
     {
         $server = Server::factory()->create(['agent_token' => str_repeat('e', 64)]);
-
-        $response = $this->postJson("/api/v1/servers/{$server->id}/crash-hunter/events", [
+        $detectedAt = '2026-12-28T15:00:00Z';
+        $body = [
             'events' => [
                 [
                     'event_type' => 'incident_mode_started',
                     'severity' => 'critical',
                     'title' => 'incident_mode_started',
                     'details' => 'Emergency mode activated',
-                    'detected_at' => now()->toIso8601String(),
+                    'detected_at' => $detectedAt,
                 ],
             ],
-        ], [
+        ];
+
+        $response = $this->postJson("/api/v1/servers/{$server->id}/crash-hunter/events", $body, [
             'Authorization' => 'Bearer '.str_repeat('e', 64),
         ]);
 
@@ -174,6 +176,13 @@ final class CrashHunterApiTest extends TestCase
             'server_id' => $server->id,
             'event_type' => 'incident_mode_started',
         ]);
+
+        $again = $this->postJson("/api/v1/servers/{$server->id}/crash-hunter/events", $body, [
+            'Authorization' => 'Bearer '.str_repeat('e', 64),
+        ]);
+
+        $again->assertOk()->assertJson(['events_ingested' => 0]);
+        $this->assertSame(1, \App\Models\CrashHunterEvent::query()->where('server_id', $server->id)->count());
     }
 
     public function test_crash_hunter_witness_uses_agent_timestamp_gap(): void

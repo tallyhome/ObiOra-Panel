@@ -30,6 +30,7 @@ class CrashAnalyzerConfig:
     reports_dir: str = "/var/lib/obiora/crash-analyzer/reports"
     state_file: str = "/var/lib/obiora/crash-analyzer/state.json"
     max_cpu_percent_target: float = 1.0
+    reports_retention_hours: int = 168
 
     @classmethod
     def load(cls, path: Path | None = None) -> "CrashAnalyzerConfig":
@@ -80,8 +81,13 @@ class CrashAnalyzerConfig:
             reports_dir=str(data.get("reports_dir", "/var/lib/obiora/crash-analyzer/reports")),
             state_file=str(data.get("state_file", "/var/lib/obiora/crash-analyzer/state.json")),
             max_cpu_percent_target=float(data.get("max_cpu_percent_target", 1.0)),
+            reports_retention_hours=int(data.get("reports_retention_hours", 168)),
         )
 
     def retention_seconds(self) -> int:
-        """Durée de rétention en secondes."""
+        """Durée de rétention des métriques SQLite, en secondes."""
         return self.history_minutes * 60
+
+    def reports_retention_seconds(self) -> int:
+        """Durée de rétention des dossiers de rapports, en secondes."""
+        return self.reports_retention_hours * 3600

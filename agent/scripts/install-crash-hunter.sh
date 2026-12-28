@@ -74,6 +74,10 @@ panel:
   agent_token: "${AGENT_TOKEN}"
   push_interval_seconds: 30
 
+incident:
+  enabled: true
+  cooldown_seconds: 900
+
 retention:
   enabled: true
   retention_days: 7

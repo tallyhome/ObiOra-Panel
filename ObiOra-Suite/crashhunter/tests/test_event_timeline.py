@@ -28,6 +28,17 @@ def test_timeline_persists_and_loads() -> None:
         assert events[0]["event"] == "iowait_increased"
 
 
+def test_timeline_rotates_file_down_to_max_events() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "events.jsonl"
+        timeline = EventTimeline(path, max_events=2)
+        for index in range(6):
+            timeline.record("cpu_elevated", f"sample {index}", severity="info")
+        lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        assert len(lines) == 2
+        assert len(timeline.get_events()) == 2
+
+
 def test_chronological_narrative() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         tl = EventTimeline(Path(tmp) / "events.jsonl")

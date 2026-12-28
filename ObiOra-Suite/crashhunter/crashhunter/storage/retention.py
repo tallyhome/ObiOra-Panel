@@ -14,9 +14,17 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from crashhunter.storage.upload_spool import logical_spool_key
+
 logger = logging.getLogger("crashhunter.retention")
 
 DEFAULT_QUOTA_BYTES = 5 * 1024 * 1024 * 1024
+SPOOL_KEEP_PER_KIND = {
+    "events": 1,
+    "snapshots": 3,
+    "report": 30,
+    "incident": 30,
+}
 
 
 class RetentionManager:
@@ -155,7 +163,15 @@ class RetentionManager:
         skipped = 0
         if not self.spool_dir.exists():
             return 0
-        for path in self.spool_dir.glob("*.json"):
+        files = [path for path in self.spool_dir.glob("*.json") if path.is_file()]
+        chosen = {item["path"] for item in candidates}
+        by_key: dict[str, list[Path]] = {}
+        by_kind: dict[str, list[Path]] = {}
+        for path in files:
+            by_key.setdefault(logical_spool_key(path.name), []).append(path)
+            by_kind.setdefault(path.name.split("_", 1)[0], []).append(path)
+
+        for path in files:
             if self._inflight(path):
                 skipped += 1
                 continue
@@ -165,9 +181,36 @@ class RetentionManager:
             expired = attempts >= self.spool_max_attempts or (now - enqueued) >= self.spool_ttl_seconds
             if not expired:
                 continue
-            reason = "tentatives" if attempts >= self.spool_max_attempts else "ttl spool"
-            candidates.append(self._candidate(path, "spool", reason))
+            self._add_spool_candidate(candidates, chosen, path, "tentatives" if attempts >= self.spool_max_attempts else "ttl spool")
+
+        for paths in by_key.values():
+            ordered = sorted(paths, key=lambda item: item.stat().st_mtime, reverse=True)
+            for path in ordered[1:]:
+                if self._inflight(path):
+                    continue
+                self._add_spool_candidate(candidates, chosen, path, "copie spool")
+
+        for kind, paths in by_kind.items():
+            keep = SPOOL_KEEP_PER_KIND.get(kind, 30)
+            ordered = sorted(paths, key=lambda item: item.stat().st_mtime, reverse=True)
+            for path in ordered[keep:]:
+                if self._inflight(path):
+                    continue
+                self._add_spool_candidate(candidates, chosen, path, "plafond spool")
         return skipped
+
+    def _add_spool_candidate(
+        self,
+        candidates: list[dict[str, Any]],
+        chosen: set[str],
+        path: Path,
+        reason: str,
+    ) -> None:
+        key = str(path)
+        if key in chosen:
+            return
+        candidates.append(self._candidate(path, "spool", reason))
+        chosen.add(key)
 
     def _collect_staging(self, candidates: list[dict[str, Any]], now: float) -> int:
         skipped = 0

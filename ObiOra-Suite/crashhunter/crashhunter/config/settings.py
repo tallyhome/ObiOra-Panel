@@ -26,6 +26,7 @@ class IncidentSettings:
     clock_drift_threshold_seconds: float = 30.0
     scheduler_stall_cycles: int = 3
     external_ping_target: str = "1.1.1.1"
+    cooldown_seconds: float = 900.0
 
 
 @dataclass
@@ -474,6 +475,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
             clock_drift_threshold_seconds=float(incident_raw.get("clock_drift_threshold_seconds", 30.0)),
             scheduler_stall_cycles=int(incident_raw.get("scheduler_stall_cycles", 3)),
             external_ping_target=str(incident_raw.get("external_ping_target", "1.1.1.1")),
+            cooldown_seconds=float(incident_raw.get("cooldown_seconds", 900.0)),
         ),
         thresholds=ThresholdSettings(
             cpu_saturation_percent=float(thresholds_raw.get("cpu_saturation_percent", 95.0)),

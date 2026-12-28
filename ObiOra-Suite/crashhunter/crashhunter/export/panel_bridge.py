@@ -70,7 +70,7 @@ class PanelBridge:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout_seconds) as resp:
+            with urllib.request.urlopen(req, timeout=self._timeout_for(len(data))) as resp:
                 ok = resp.status == 200
                 if ok:
                     self.last_upload_error = None
@@ -83,23 +83,41 @@ class PanelBridge:
                 self.spool.enqueue(spool_kind, {"path": path, "body": payload}, str(key))
             return False
 
-    def flush_spool(self, max_items: int = 20) -> int:
+    def flush_spool(self, max_items: int = 20, max_attempts: int = 3) -> int:
         if not self.spool or not self.enabled:
             return 0
+        removed = self.spool.compact()
+        if removed:
+            logger.info("Spool compacté: %d copie(s) retirée(s)", removed)
         flushed = 0
-        for item_path in self.spool.pending()[:max_items]:
+        examined = 0
+        for item_path in self.spool.pending_fair(max_items * 4):
+            if examined >= max_items:
+                break
             record = self.spool.load(item_path)
             if record is None:
                 self.spool.ack(item_path)
                 continue
+            if int(record.get("attempts", 0)) >= max_attempts:
+                continue
             body = record.get("payload", {})
-            api_path = body.get("path", "")
-            payload = body.get("body", {})
+            if isinstance(body, dict) and body.get("truncated"):
+                continue
+            api_path = body.get("path", "") if isinstance(body, dict) else ""
+            payload = body.get("body", {}) if isinstance(body, dict) else {}
+            examined += 1
             self.spool.mark_attempt(item_path)
             if self._post(api_path, payload, spool_kind=None):
                 self.spool.ack(item_path)
                 flushed += 1
         return flushed
+
+    def _timeout_for(self, nbytes: int) -> float:
+        """Short explicit timeouts stay short. Production uploads scale up to 120 s."""
+        if self.timeout_seconds < 5:
+            return self.timeout_seconds
+        scaled = 10.0 + (nbytes / 100_000)
+        return min(120.0, max(self.timeout_seconds, scaled))
 
     def push_metrics(self, snapshot: dict[str, Any], version: str) -> bool:
         metrics: dict[str, Any] = {}

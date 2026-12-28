@@ -4,12 +4,33 @@ from __future__ import annotations
 
 import base64
 import json
+import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from crash_analyzer.storage import MetricsStorage, utc_now_iso
+
+
+def prune_report_directories(reports_dir: str, retention_seconds: int, now: float | None = None) -> int:
+    """Supprime les dossiers de rapports plus vieux que la rétention."""
+    root = Path(reports_dir)
+    if not root.is_dir():
+        return 0
+    cutoff = (now if now is not None else time.time()) - retention_seconds
+    removed = 0
+    for entry in root.iterdir():
+        if not entry.is_dir():
+            continue
+        try:
+            if entry.stat().st_mtime >= cutoff:
+                continue
+            shutil.rmtree(entry)
+            removed += 1
+        except OSError:
+            continue
+    return removed
 
 
 def _format_ts(ts: float) -> str:

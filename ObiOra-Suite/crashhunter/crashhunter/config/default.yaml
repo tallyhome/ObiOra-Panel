@@ -96,6 +96,9 @@ incident:
   clock_drift_threshold_seconds: 30.0
   scheduler_stall_cycles: 3
   external_ping_target: "1.1.1.1"
+  # Délai avant un nouvel incident complet. 0 = un incident à chaque signal.
+  # L'échantillonnage 5 s et le ring continuent pendant ce délai.
+  cooldown_seconds: 900
 
 collectors:
   enabled:

@@ -202,19 +202,82 @@ final class CrashHunterIngestService
      */
     public function ingestEvents(Server $server, array $payload): int
     {
-        $inserted = 0;
+        /** @var array<string, array<string, mixed>> $prepared */
+        $prepared = [];
         foreach ($payload['events'] ?? [] as $event) {
-            if (is_array($event)) {
-                $this->ingestEvent($server, $event);
-                $inserted++;
+            if (! is_array($event)) {
+                continue;
+            }
+            $eventType = substr((string) ($event['event_type'] ?? $event['event'] ?? 'unknown'), 0, 64);
+            $detectedAt = $this->parseTime(
+                $event['timestamp_utc'] ?? $event['detected_at'] ?? $event['timestamp_us'] ?? $event['timestamp'] ?? null,
+            );
+            $stamp = $detectedAt->timezone((string) config('app.timezone'))->format('Y-m-d H:i:s');
+            $key = $eventType.'|'.$stamp;
+            if (isset($prepared[$key])) {
+                continue;
+            }
+            $prepared[$key] = [
+                'server_id' => $server->id,
+                'event_type' => $eventType,
+                'severity' => substr((string) ($event['severity'] ?? 'warning'), 0, 16),
+                'title' => substr((string) ($event['title'] ?? $event['event'] ?? 'Événement'), 0, 255),
+                'details' => (string) ($event['details'] ?? $event['detail'] ?? ''),
+                'payload' => json_encode(
+                    is_array($event['payload'] ?? null) ? $event['payload'] : $event,
+                    JSON_UNESCAPED_UNICODE,
+                ),
+                'detected_at' => $stamp,
+                'notified' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+
+        if ($prepared === []) {
+            return 0;
+        }
+
+        $existing = $this->existingEventKeys($server, array_column($prepared, 'detected_at'));
+        $insert = [];
+        foreach ($prepared as $key => $row) {
+            if (! isset($existing[$key])) {
+                $insert[] = $row;
             }
         }
 
-        if ($inserted > 0) {
+        foreach (array_chunk($insert, 500) as $chunk) {
+            CrashHunterEvent::query()->insert($chunk);
+        }
+
+        if ($insert !== []) {
             $this->touchServer($server, now(), $payload);
         }
 
-        return $inserted;
+        return count($insert);
+    }
+
+    /**
+     * @param  list<string>  $stamps
+     * @return array<string, true>
+     */
+    private function existingEventKeys(Server $server, array $stamps): array
+    {
+        $existing = [];
+        foreach (array_chunk(array_values(array_unique($stamps)), 500) as $chunk) {
+            $rows = CrashHunterEvent::query()
+                ->where('server_id', $server->id)
+                ->whereIn('detected_at', $chunk)
+                ->get(['event_type', 'detected_at']);
+            foreach ($rows as $row) {
+                $at = $row->detected_at instanceof Carbon
+                    ? $row->detected_at->timezone((string) config('app.timezone'))->format('Y-m-d H:i:s')
+                    : Carbon::parse((string) $row->detected_at)->timezone((string) config('app.timezone'))->format('Y-m-d H:i:s');
+                $existing[$row->event_type.'|'.$at] = true;
+            }
+        }
+
+        return $existing;
     }
 
     /**

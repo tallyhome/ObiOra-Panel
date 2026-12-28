@@ -98,6 +98,7 @@ class CrashHunterDaemon:
         self.netconsole = NetconsoleManager(settings)
         self._last_incident_id: str | None = None
         self._last_triggers: list[str] = []
+        self._incident_cooldown_until = 0.0
         self._cycle_count = 0
         self._last_ring_sync = time.monotonic()
         self._timeline_push_index = 0
@@ -258,7 +259,12 @@ class CrashHunterDaemon:
         signals = self.detector.evaluate(snapshot)
         self._check_live_anomalies(snapshot)
 
-        if self.detector.should_trigger_incident(signals):
+        if self.detector.should_trigger_incident(signals) and not self._incident_cooldown_elapsed():
+            logger.warning(
+                "Signaux freeze pendant le délai de garde (%.0fs) — échantillonnage poursuivi, pas de nouvel incident",
+                self.settings.incident.cooldown_seconds,
+            )
+        elif self.detector.should_trigger_incident(signals):
             incident_id = self.incident_manager.trigger(signals)
             self._last_incident_id = incident_id
             self._last_triggers = [s.trigger for s in signals]
@@ -286,8 +292,20 @@ class CrashHunterDaemon:
                 self.panel_bridge.push_report(report, report.get("bundle_path"))
                 self._push_new_timeline_events()
             self.detector.reset_timeout_counter()
+            self._arm_incident_cooldown()
 
         return snapshot
+
+    def _incident_cooldown_elapsed(self) -> bool:
+        cooldown = float(self.settings.incident.cooldown_seconds)
+        if cooldown <= 0:
+            return True
+        return time.monotonic() >= self._incident_cooldown_until
+
+    def _arm_incident_cooldown(self) -> None:
+        cooldown = float(self.settings.incident.cooldown_seconds)
+        if cooldown > 0:
+            self._incident_cooldown_until = time.monotonic() + cooldown
 
     def _run_incident_mode(self) -> None:
         """Emergency mode: 500ms sampling for 60 seconds."""
@@ -317,7 +335,10 @@ class CrashHunterDaemon:
         snapshot["hostname"] = self.settings.hostname
         self.panel_bridge.push_metrics(snapshot, __version__)
         if self.settings.panel.enabled:
-            self.panel_bridge.flush_spool(max_items=50)
+            self.panel_bridge.flush_spool(
+                max_items=50,
+                max_attempts=self.settings.retention.spool_max_attempts,
+            )
         ordered = self.ring.get_all_ordered()
         batch = ordered[-self.settings.panel.snapshot_batch_size :]
         if batch:
@@ -404,7 +425,9 @@ class CrashHunterDaemon:
 
         self.startup_check()
         if self.settings.panel.enabled:
-            flushed = self.panel_bridge.flush_spool()
+            flushed = self.panel_bridge.flush_spool(
+                max_attempts=self.settings.retention.spool_max_attempts,
+            )
             if flushed:
                 logger.info("Replayed %d spooled panel uploads", flushed)
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ class EventTimeline:
         self.timeline_file = timeline_file
         self.max_events = max_events
         self._events: list[dict[str, Any]] = []
+        self._writes_since_rotate = 0
         self._load()
 
     def record(
@@ -71,20 +73,43 @@ class EventTimeline:
     def _append_file(self, entry: dict[str, Any]) -> None:
         try:
             self.timeline_file.parent.mkdir(parents=True, exist_ok=True)
+            if (
+                len(self._events) >= self.max_events
+                and self._writes_since_rotate >= self.max_events
+            ):
+                self._rewrite_file()
+                self._writes_since_rotate = 0
+                return
             with self.timeline_file.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
                 fh.flush()
+            self._writes_since_rotate += 1
         except OSError as exc:
             logger.warning("Timeline persist failed: %s", exc)
+
+    def _rewrite_file(self) -> None:
+        self.timeline_file.parent.mkdir(parents=True, exist_ok=True)
+        payload = "".join(json.dumps(entry, ensure_ascii=False) + "\n" for entry in self._events)
+        temp = self.timeline_file.with_suffix(".jsonl.tmp")
+        temp.write_text(payload, encoding="utf-8")
+        temp.replace(self.timeline_file)
 
     def _load(self) -> None:
         if not self.timeline_file.exists():
             return
         try:
-            for line in self.timeline_file.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    self._events.append(normalize_timeline_entry(json.loads(line)))
-            if len(self._events) > self.max_events:
-                self._events = self._events[-self.max_events:]
+            size = self.timeline_file.stat().st_size
+            kept: deque[dict[str, Any]] = deque(maxlen=self.max_events)
+            with self.timeline_file.open(encoding="utf-8") as handle:
+                if size > 32 * 1024 * 1024:
+                    handle.seek(max(0, size - 32 * 1024 * 1024))
+                    handle.readline()
+                for line in handle:
+                    if not line.strip():
+                        continue
+                    kept.append(normalize_timeline_entry(json.loads(line)))
+            self._events = list(kept)
+            if size > 32 * 1024 * 1024:
+                self._rewrite_file()
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning("Timeline load failed: %s", exc)

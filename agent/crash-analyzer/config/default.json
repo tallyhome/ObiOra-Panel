@@ -5,6 +5,7 @@
   "sqlite_path": "/var/lib/obiora/crash-analyzer/metrics.db",
   "push_interval_seconds": 30,
   "reports_dir": "/var/lib/obiora/crash-analyzer/reports",
+  "reports_retention_hours": 168,
   "state_file": "/var/lib/obiora/crash-analyzer/state.json",
   "enabled_collectors": [
     "cpu", "memory", "swap", "psi", "disk", "network", "thermal",
