@@ -4,6 +4,14 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.4.1 - 2026-12-28
+
+### Scan sécurité — la barre ne reste plus bloquée
+
+- **Cause** : après le lancement, la progression restait figée vers 35 % pendant toute l'analyse Doctor (rootkits inclus). Un timeout tuait le job sans jamais marquer le scan en échec.
+- **Correctif** : signal régulier pendant le script, délai porté à 12 min, erreur visible si le worker meurt ou si `obiora-queue` ne démarre pas
+- **Rapport** : un score inférieur à 70 % n'efface plus le JSON Doctor (exit code 1)
+
 ## v4.4.0 - 2026-12-28
 
 ### Stockage CrashHunter — quota, rétention, dry-run

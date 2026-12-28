@@ -17,8 +17,9 @@ final class PrivilegedScriptRunner
     /**
      * @param  list<string>  $args
      * @param  array<string, string>  $env
+     * @param  (callable(float, string, string): void)|null  $onTick
      */
-    public function run(string $script, array $args = [], int $timeout = 120, array $env = []): ProcessResult
+    public function run(string $script, array $args = [], int $timeout = 120, array $env = [], ?callable $onTick = null): ProcessResult
     {
         if (! is_file($script)) {
             return ProcessResult::failure("Script introuvable: {$script}", 127);
@@ -29,11 +30,15 @@ final class PrivilegedScriptRunner
         }
 
         $scriptPath = realpath($script) ?: $script;
+        $options = ['timeout' => $timeout];
+        if ($onTick !== null) {
+            $options['on_tick'] = $onTick;
+        }
 
         if ($this->needsSudo()) {
             $argv = array_merge(['sudo', '-n', $scriptPath], $args);
 
-            return $this->executor->run('', ['timeout' => $timeout, 'argv' => $argv]);
+            return $this->executor->run('', $options + ['argv' => $argv]);
         }
 
         if ($env !== []) {
@@ -47,12 +52,12 @@ final class PrivilegedScriptRunner
                 $command .= ' '.implode(' ', array_map('escapeshellarg', $args));
             }
 
-            return $this->executor->run($command, ['timeout' => $timeout]);
+            return $this->executor->run($command, $options);
         }
 
         $argv = array_merge([$scriptPath], $args);
 
-        return $this->executor->run('', ['timeout' => $timeout, 'argv' => $argv]);
+        return $this->executor->run('', $options + ['argv' => $argv]);
     }
 
     /**

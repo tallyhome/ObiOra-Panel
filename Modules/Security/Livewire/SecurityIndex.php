@@ -60,6 +60,8 @@ final class SecurityIndex extends Component
 
     public function updatedServerId(ServerManager $servers, SecurityAuditService $auditService, SecurityScanProgressService $progress): void
     {
+        $this->scanning = false;
+        $this->scanProgress = null;
         $this->refreshAudit($auditService, $servers);
         $this->syncScanProgress($progress);
     }
@@ -88,19 +90,23 @@ final class SecurityIndex extends Component
             return;
         }
 
-        $this->scanning = true;
-        $this->scanProgress = [
-            'status' => 'running',
-            'progress' => 5,
-            'message' => 'Mise en file du scan sécurité…',
-            'output' => '',
-        ];
-        $this->actionMessage = null;
+        $existing = $progress->get($server->id);
+        if (is_array($existing) && in_array($existing['status'] ?? '', ['queued', 'running'], true)) {
+            $this->scanning = true;
+            $this->scanProgress = $existing;
+            $this->dispatch('notify', type: 'warning', message: 'Un scan est déjà en cours sur ce serveur.');
 
-        $progress->clear($this->serverId);
+            return;
+        }
+
+        $this->actionMessage = null;
+        $progress->queue($server->id);
+        $this->scanning = true;
+        $this->scanProgress = $progress->get($server->id);
 
         TriggerSecurityScanJob::dispatch($server->id);
         $this->syncScanProgress($progress);
+        $this->settleScan($progress, $servers, $auditService);
     }
 
     public function pollScanProgress(SecurityScanProgressService $progress, ServerManager $servers, SecurityAuditService $auditService): void
@@ -115,29 +121,9 @@ final class SecurityIndex extends Component
             return;
         }
 
-        $status = (string) ($this->scanProgress['status'] ?? '');
-        $progressPct = (int) ($this->scanProgress['progress'] ?? 0);
-        $startedAt = isset($this->scanProgress['started_at'])
-            ? \Illuminate\Support\Carbon::parse((string) $this->scanProgress['started_at'])
-            : null;
-
-        if ($status === 'running' && $startedAt !== null && $progressPct <= 10
-            && $startedAt->diffInSeconds(now()) >= 45) {
-            $this->scanProgress['message'] = 'En attente du worker queue (obiora-queue)… Vérifiez : sudo systemctl status obiora-queue';
-        }
-
-        if ($status === 'completed') {
-            $this->scanning = false;
-            $this->actionOk = true;
-            $this->actionMessage = (string) ($this->scanProgress['message'] ?? 'Scan terminé.');
-            $this->refreshAudit($auditService, $servers);
-            $this->dispatch('notify', type: 'success', message: $this->actionMessage);
-        } elseif ($status === 'failed') {
-            $this->scanning = false;
-            $this->actionOk = false;
-            $this->actionMessage = (string) ($this->scanProgress['message'] ?? 'Scan échoué.');
-            $this->dispatch('notify', type: 'danger', message: $this->actionMessage);
-        }
+        $this->failIfStalled($progress);
+        $this->decorateRunningProgress();
+        $this->settleScan($progress, $servers, $auditService);
     }
 
     public function applyHardening(string $action, SecurityRemediationService $remediation, ServerManager $servers, SecurityAuditService $auditService): void
@@ -188,10 +174,122 @@ final class SecurityIndex extends Component
         }
 
         $state = $progress->get($this->serverId);
-        $this->scanProgress = $state;
+        if ($state === null) {
+            if (! $this->scanning) {
+                $this->scanProgress = null;
+            }
 
-        if ($state !== null && ($state['status'] ?? '') === 'running') {
+            return;
+        }
+
+        $this->scanProgress = $state;
+        $status = (string) ($state['status'] ?? '');
+        if (in_array($status, ['queued', 'running'], true)) {
             $this->scanning = true;
+        }
+    }
+
+    private function failIfStalled(SecurityScanProgressService $progress): void
+    {
+        if ($this->serverId === null || ! is_array($this->scanProgress)) {
+            return;
+        }
+
+        $status = (string) ($this->scanProgress['status'] ?? '');
+        if (! in_array($status, ['queued', 'running'], true)) {
+            return;
+        }
+
+        $elapsed = $this->elapsedSeconds(isset($this->scanProgress['started_at']) ? (string) $this->scanProgress['started_at'] : null);
+        $silentFor = $this->elapsedSeconds(isset($this->scanProgress['updated_at']) ? (string) $this->scanProgress['updated_at'] : null);
+        $expectsHeartbeat = (bool) ($this->scanProgress['expects_heartbeat'] ?? false);
+
+        if ($status === 'queued' && $elapsed >= 45 && $elapsed < 180) {
+            $this->scanProgress['message'] = 'En attente du worker queue (obiora-queue)… Vérifiez : sudo systemctl status obiora-queue';
+
+            return;
+        }
+
+        $message = null;
+        if ($status === 'queued' && $elapsed >= 180) {
+            $message = 'Le scan n\'a pas démarré : le worker obiora-queue ne répond pas. Lancez : sudo systemctl enable --now obiora-queue';
+        } elseif ($status === 'running' && $expectsHeartbeat && $silentFor >= 45) {
+            $message = 'Le scan s\'est arrêté (plus de signal du worker depuis '.$silentFor.'s). Relancez-le, ou vérifiez : sudo systemctl status obiora-queue';
+        } elseif ($status === 'running' && ! $expectsHeartbeat && $elapsed >= 800) {
+            $message = 'Délai dépassé : le scan n\'a pas répondu à temps.';
+        }
+
+        if ($message === null) {
+            return;
+        }
+
+        $progress->finish($this->serverId, [
+            'success' => false,
+            'message' => $message,
+            'output' => (string) ($this->scanProgress['output'] ?? ''),
+        ]);
+        $this->syncScanProgress($progress);
+    }
+
+    private function decorateRunningProgress(): void
+    {
+        if (! is_array($this->scanProgress)) {
+            return;
+        }
+
+        $status = (string) ($this->scanProgress['status'] ?? '');
+        if ($status !== 'running' || (bool) ($this->scanProgress['expects_heartbeat'] ?? false)) {
+            return;
+        }
+
+        $elapsed = $this->elapsedSeconds(isset($this->scanProgress['started_at']) ? (string) $this->scanProgress['started_at'] : null);
+        $base = (int) ($this->scanProgress['progress'] ?? 0);
+        if ($elapsed < 3 || $base < 15 || $base >= 90) {
+            return;
+        }
+
+        $this->scanProgress['progress'] = min(82, $base + intdiv($elapsed, 8));
+        $message = (string) ($this->scanProgress['message'] ?? 'Scan en cours…');
+        if (! preg_match('/\(\d+s\)/', $message)) {
+            $this->scanProgress['message'] = $message.' ('.$elapsed.'s)';
+        }
+    }
+
+    private function settleScan(SecurityScanProgressService $progress, ServerManager $servers, SecurityAuditService $auditService): void
+    {
+        if (! is_array($this->scanProgress)) {
+            return;
+        }
+
+        $status = (string) ($this->scanProgress['status'] ?? '');
+        if ($status === 'completed') {
+            $message = (string) ($this->scanProgress['message'] ?? 'Scan terminé.');
+            $this->scanning = false;
+            $this->refreshAudit($auditService, $servers);
+            $this->actionOk = true;
+            $this->actionMessage = $message;
+            $this->dispatch('notify', type: 'success', message: $message);
+            $progress->clear((int) $this->serverId);
+        } elseif ($status === 'failed') {
+            $message = (string) ($this->scanProgress['message'] ?? 'Scan échoué.');
+            $this->scanning = false;
+            $this->actionOk = false;
+            $this->actionMessage = $message;
+            $this->dispatch('notify', type: 'danger', message: $message);
+            $progress->clear((int) $this->serverId);
+        }
+    }
+
+    private function elapsedSeconds(?string $iso): int
+    {
+        if ($iso === null || $iso === '') {
+            return 0;
+        }
+
+        try {
+            return (int) abs(\Illuminate\Support\Carbon::parse($iso)->diffInSeconds(now()));
+        } catch (\Throwable) {
+            return 0;
         }
     }
 }

@@ -68,7 +68,8 @@ run_python_scan() {
     done
 
     # shellcheck disable=SC2086
-    payload="$(${doctor_bin} scan "${modules_args[@]}" --json 2>/dev/null)" || return 1
+    # Un score < 70 fait quitter Doctor avec le code 1, mais le JSON reste valide.
+    payload="$(${doctor_bin} scan "${modules_args[@]}" --json 2>/dev/null || true)"
 
     if [[ -z "${payload}" || "${payload:0:1}" != "{" ]]; then
         return 1
@@ -141,17 +142,24 @@ PY
 }
 
 payload=""
+echo "PROGRESS: collecte des modules Doctor" >&2
 if ! payload="$(run_python_scan)"; then
+    echo "PROGRESS: repli sur le scan intégré" >&2
     payload="$(run_bash_fallback)"
 fi
 
-response_file="/tmp/obiora-security-scan.json"
-http_code="$(curl -sS -o "${response_file}" -w '%{http_code}' \
+response_file="$(mktemp /tmp/obiora-security-scan-response.XXXXXX)"
+payload_file="$(mktemp /tmp/obiora-security-scan-payload.XXXXXX)"
+trap 'rm -f "${response_file}" "${payload_file}"' EXIT
+printf '%s' "${payload}" > "${payload_file}"
+
+echo "PROGRESS: envoi du rapport au panel" >&2
+http_code="$(curl -sS --connect-timeout 15 --max-time 60 -o "${response_file}" -w '%{http_code}' \
     -X POST "${API}/diagnostics/reports" \
     -H "Authorization: Bearer ${AGENT_TOKEN}" \
     -H "Content-Type: application/json" \
     -H "Accept: application/json" \
-    -d "${payload}" 2>/dev/null || echo "000")"
+    --data-binary @"${payload_file}" 2>/dev/null || echo "000")"
 
 if [[ "${http_code}" != "200" ]]; then
     echo "ERREUR: envoi rapport securite HTTP ${http_code}" >&2

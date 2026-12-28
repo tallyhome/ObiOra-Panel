@@ -1,4 +1,4 @@
-<div>
+<div @if($scanning) wire:poll.2s="pollScanProgress" @endif>
     <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-2">
         <div>
             <h1 class="h3 mb-1">Sécurité serveur</h1>
@@ -51,7 +51,7 @@
                 </div>
 
                 @if($scanning)
-                <div class="mt-3" wire:poll.2s="pollScanProgress">
+                <div class="mt-3">
                     <div class="d-flex justify-content-between small mb-1">
                         <span class="fw-medium">{{ $scanProgress['message'] ?? 'Scan en cours…' }}</span>
                         <span>{{ $scanProgress['progress'] ?? 0 }}%</span>
@@ -63,7 +63,7 @@
                     @if(!empty($scanProgress['output']))
                         <pre class="small bg-dark text-light p-2 rounded mb-0" style="max-height:120px;overflow:auto;">{{ \Illuminate\Support\Str::limit($scanProgress['output'], 800) }}</pre>
                     @else
-                        <p class="small text-muted mb-0">Modules analysés : SSH, pare-feu, utilisateurs, services, rootkits (rkhunter/chkrootkit), agent Doctor…</p>
+                        <p class="small text-muted mb-0">SSH, pare-feu, comptes et rootkits. Cette étape dure souvent plusieurs minutes : le pourcentage continue d'avancer tant que le scan répond.</p>
                     @endif
                     @if(str_contains((string) ($scanProgress['message'] ?? ''), 'obiora-queue'))
                         <div class="alert alert-warning small mt-2 mb-0 py-2">

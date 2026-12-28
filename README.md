@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Version actuelle : v4.4.0</strong>
+  <strong>Version actuelle : v4.4.1</strong>
 </p>
 
 ## Aperçu
@@ -83,7 +83,7 @@ En secours (hébergeur / ops uniquement) :
 ```bash
 cd /opt/obiora-panel
 git fetch --tags origin
-git checkout -f v4.4.0
+git checkout -f v4.4.1
 bash install/update-panel.sh 0 4.2.0
 ```
 
@@ -126,6 +126,7 @@ php artisan serve
 | **15** | **v4.2.0** | **Mail maps/quotas/SPF, jeux isolés, FTP/DNS/Apache/SSL, durcissement** |
 | **16** | **v4.3.0** | **Keepalived VIP, Wings, console TTY, SpamAssassin, Bind live, templates OS** |
 | **17** | **v4.4.0** | **Quota CrashHunter 5 Go, rétention spool/bundles, dry-run** |
+| **18** | **v4.4.1** | **Scan sécurité : progression réelle et échec visible** |
 
 ## Documentation
 
