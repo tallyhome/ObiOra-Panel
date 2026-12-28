@@ -13,6 +13,8 @@ from typing import Any
 
 logger = logging.getLogger("crashhunter.upload_spool")
 
+MAX_PAYLOAD_BYTES = 2_000_000
+
 
 class UploadSpool:
     """Queue failed panel uploads for retry after reboot."""
@@ -24,12 +26,22 @@ class UploadSpool:
     def enqueue(self, kind: str, payload: dict[str, Any], idempotency_key: str) -> Path:
         safe_key = idempotency_key.replace("/", "_").replace("\\", "_")[:120]
         path = self.spool_dir / f"{kind}_{safe_key}_{uuid.uuid4().hex[:8]}.json"
+        encoded = json.dumps(payload, ensure_ascii=False, default=str)
+        stored: dict[str, Any] | dict[str, str] = payload
+        if len(encoded.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+            stored = {
+                "truncated": True,
+                "kind": kind,
+                "original_bytes": len(encoded.encode("utf-8")),
+                "path": str(payload.get("path", "")),
+            }
+            logger.warning("Spool payload truncated (%s bytes) for %s", len(encoded), kind)
         record = {
             "kind": kind,
             "idempotency_key": idempotency_key,
             "enqueued_at": time.time(),
             "attempts": 0,
-            "payload": payload,
+            "payload": stored,
         }
         self._atomic_write(path, record)
         logger.info("Spooled %s upload: %s", kind, path.name)

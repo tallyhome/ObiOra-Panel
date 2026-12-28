@@ -4,6 +4,16 @@ Toutes les modifications notables de ce projet sont documentées ici.
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 
+## v4.4.0 - 2026-12-28
+
+### Stockage CrashHunter — quota, rétention, dry-run
+
+- **Cause** : le spool d'upload et les archives `.tar` n'étaient pas plafonnés (la purge ne voyait que les dossiers)
+- **Quota** : 5 Go par défaut, alertes 70 / 85 / 95 %
+- **Rétention** : spool expiré, bundles au-delà du minimum, rapports anciens, incidents `CLOSED` après grâce
+- **Sécurité** : simulation par défaut, fichiers en cours d'écriture exclus, suppression par renommage puis unlink, journal `retention.log`
+- **Panel** : carte Doctor (usage, politique, dernier passage, aperçu) ; application seulement après confirmation ou option Auto
+
 ## v4.3.0 - 2026-12-27
 
 ### Failover, Wings, console TTY, antispam, Bind, templates OS

@@ -13,6 +13,7 @@ use App\Console\Commands\RunMonitorsCommand;
 use App\Console\Commands\RunScheduledBackupsCommand;
 use App\Console\Commands\SendMonitoringAlertsCommand;
 use App\Jobs\CrashAnalyzer\PruneOldMetricsJob;
+use App\Jobs\CrashHunter\EnforceCrashHunterStorageJob;
 use App\Jobs\CrashHunter\PruneOldCrashHunterDataJob;
 use App\Jobs\PruneOldMonitorChecksJob;
 use App\Jobs\PruneOldServerMetricSamplesJob;
@@ -52,6 +53,7 @@ Schedule::job(new PruneOldServerPingSamplesJob)->dailyAt('04:30');
 
 Schedule::job(new PruneOldMetricsJob)->dailyAt('03:30');
 Schedule::job(new PruneOldCrashHunterDataJob)->dailyAt('03:45');
+Schedule::job(new EnforceCrashHunterStorageJob)->hourly()->withoutOverlapping();
 
 if ((bool) config('obiora.realtime.enabled', false)) {
     $metricsInterval = max(3, (int) config('obiora.realtime.metrics_interval_seconds', 5));

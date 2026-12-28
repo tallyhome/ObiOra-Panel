@@ -149,12 +149,21 @@ class ReportGenerator:
         report["bundle_path"] = str(bundle_path)
 
         if self.settings.retention.enabled:
+            policy = self.settings.retention
             RetentionManager(
                 self.settings.reports_dir,
-                self.settings.retention.retention_days,
-                self.settings.retention.compress_after_days,
+                policy.retention_days,
+                policy.compress_after_days,
                 bundles_dir=self.settings.bundles_dir,
-                max_bundles=self.settings.retention.max_bundles,
+                max_bundles=policy.max_bundles,
+                base_dir=self.settings.base_dir,
+                quota_bytes=policy.quota_bytes,
+                spool_ttl_hours=policy.spool_ttl_hours,
+                spool_max_attempts=policy.spool_max_attempts,
+                incident_grace_hours=policy.incident_grace_hours,
+                min_keep_reports=policy.min_keep_reports,
+                inflight_seconds=policy.inflight_seconds,
+                dry_run=policy.dry_run,
             ).run()
 
         logger.info("Report generated: %s (bundle: %s)", base, bundle_path)

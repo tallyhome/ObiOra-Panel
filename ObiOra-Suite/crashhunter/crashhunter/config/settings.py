@@ -169,6 +169,13 @@ class RetentionSettings:
     retention_days: int = 7
     compress_after_days: int = 1
     max_bundles: int = 3
+    quota_bytes: int = 5 * 1024 * 1024 * 1024
+    spool_ttl_hours: int = 24
+    spool_max_attempts: int = 3
+    incident_grace_hours: int = 24
+    min_keep_reports: int = 3
+    inflight_seconds: int = 120
+    dry_run: bool = True
 
 
 @dataclass
@@ -576,8 +583,15 @@ def load_settings(config_path: Path | None = None) -> Settings:
         retention=RetentionSettings(
             enabled=bool(retention_raw.get("enabled", True)),
             retention_days=int(retention_raw.get("retention_days", 7)),
-            compress_after_days=int(retention_raw.get("compress_after_days", 2)),
+            compress_after_days=int(retention_raw.get("compress_after_days", 1)),
             max_bundles=int(retention_raw.get("max_bundles", 3)),
+            quota_bytes=int(retention_raw.get("quota_bytes", 5 * 1024 * 1024 * 1024)),
+            spool_ttl_hours=int(retention_raw.get("spool_ttl_hours", 24)),
+            spool_max_attempts=int(retention_raw.get("spool_max_attempts", 3)),
+            incident_grace_hours=int(retention_raw.get("incident_grace_hours", 24)),
+            min_keep_reports=int(retention_raw.get("min_keep_reports", 3)),
+            inflight_seconds=int(retention_raw.get("inflight_seconds", 120)),
+            dry_run=bool(retention_raw.get("dry_run", True)),
         ),
         prometheus=PrometheusSettings(
             enabled=bool(prom_raw.get("enabled", False)),

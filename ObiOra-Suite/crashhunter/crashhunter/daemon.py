@@ -317,7 +317,7 @@ class CrashHunterDaemon:
         snapshot["hostname"] = self.settings.hostname
         self.panel_bridge.push_metrics(snapshot, __version__)
         if self.settings.panel.enabled:
-            self.panel_bridge.flush_spool(max_items=5)
+            self.panel_bridge.flush_spool(max_items=50)
         ordered = self.ring.get_all_ordered()
         batch = ordered[-self.settings.panel.snapshot_batch_size :]
         if batch:
@@ -431,18 +431,37 @@ class CrashHunterDaemon:
             if self._cycle_count % 12 == 0:
                 self.psi_history.flush()
 
-            if self._cycle_count % 720 == 0 and self.settings.retention.enabled:
-                from crashhunter.storage.retention import RetentionManager
-                RetentionManager(
-                    self.settings.reports_dir,
-                    self.settings.retention.retention_days,
-                    self.settings.retention.compress_after_days,
-                    bundles_dir=self.settings.bundles_dir,
-                    max_bundles=self.settings.retention.max_bundles,
-                ).run()
+            if self._cycle_count % 60 == 0 and self.settings.retention.enabled:
+                self._run_retention()
 
         logger.info("CrashHunter Enterprise stopped")
         return 0
+
+    def _run_retention(self) -> None:
+        from crashhunter.storage.retention import RetentionManager
+
+        policy = self.settings.retention
+        result = RetentionManager(
+            self.settings.reports_dir,
+            policy.retention_days,
+            policy.compress_after_days,
+            bundles_dir=self.settings.bundles_dir,
+            max_bundles=policy.max_bundles,
+            base_dir=self.settings.base_dir,
+            quota_bytes=policy.quota_bytes,
+            spool_ttl_hours=policy.spool_ttl_hours,
+            spool_max_attempts=policy.spool_max_attempts,
+            incident_grace_hours=policy.incident_grace_hours,
+            min_keep_reports=policy.min_keep_reports,
+            inflight_seconds=policy.inflight_seconds,
+            dry_run=policy.dry_run,
+        ).run()
+        logger.info(
+            "Retention %s candidates=%s deleted=%s",
+            "dry-run" if policy.dry_run else "apply",
+            len(result.get("candidates", [])),
+            result.get("deleted", 0),
+        )
 
 
 def main() -> int:

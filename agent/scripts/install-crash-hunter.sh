@@ -73,6 +73,19 @@ panel:
   server_id: ${SERVER_ID}
   agent_token: "${AGENT_TOKEN}"
   push_interval_seconds: 30
+
+retention:
+  enabled: true
+  retention_days: 7
+  compress_after_days: 1
+  max_bundles: 3
+  min_keep_reports: 3
+  quota_bytes: 5368709120
+  spool_ttl_hours: 24
+  spool_max_attempts: 3
+  incident_grace_hours: 24
+  inflight_seconds: 120
+  dry_run: true
 YAML
     chmod 600 "${INSTALL_DIR}/config.yaml"
 }

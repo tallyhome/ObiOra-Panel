@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Services\CrashHunter;
 
 use App\Models\Server;
+use App\Models\Setting;
 use App\Services\System\PrivilegedScriptRunner;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -59,7 +61,7 @@ final class CrashHunterDiskService
             return $this->auditViaPhpFallback();
         }
 
-        $result = $this->scripts->run($script, ['audit'], 60);
+        $result = $this->scripts->run($script, $this->policyArgs('audit'), 60);
         $output = trim($result->output.$result->errorOutput);
         $json = $this->extractJson($output);
 
@@ -86,7 +88,9 @@ final class CrashHunterDiskService
             return ['success' => false, 'message' => 'Script crashhunter-disk-purge.sh manquant.', 'audit' => $this->auditLocal()];
         }
 
-        $args = $mode === 'all' ? ['all'] : ['keep', (string) max(0, $keep)];
+        $args = $mode === 'all'
+            ? $this->policyArgs('all', confirm: true)
+            : array_merge(['keep', (string) max(0, $keep)], array_slice($this->policyArgs('apply'), 1));
         $result = $this->scripts->run($script, $args, 300);
         $output = trim($result->output.$result->errorOutput);
         $success = $result->successful && str_contains($output, 'OK:');
@@ -113,6 +117,86 @@ final class CrashHunterDiskService
     }
 
     /**
+     * @return array{success: bool, message: string, audit: array<string, mixed>}
+     */
+    public function preview(): array
+    {
+        return $this->invoke('preview');
+    }
+
+    /**
+     * @return array{success: bool, message: string, audit: array<string, mixed>}
+     */
+    public function apply(): array
+    {
+        return $this->invoke('apply');
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public function savePolicy(array $input): void
+    {
+        $policy = [
+            'quota_gb' => max(1, (int) ($input['quota_gb'] ?? 5)),
+            'retention_days' => max(1, (int) ($input['retention_days'] ?? 7)),
+            'max_bundles' => max(1, (int) ($input['max_bundles'] ?? 3)),
+            'spool_ttl_hours' => max(1, (int) ($input['spool_ttl_hours'] ?? 24)),
+            'incident_grace_hours' => max(1, (int) ($input['incident_grace_hours'] ?? 24)),
+            'auto_apply' => (bool) ($input['auto_apply'] ?? false),
+        ];
+
+        Setting::query()->updateOrCreate(
+            ['group' => 'crashhunter', 'key' => 'crashhunter.storage'],
+            ['value' => $policy, 'is_public' => false],
+        );
+    }
+
+    /**
+     * @return array{quota_gb: int, retention_days: int, max_bundles: int, spool_ttl_hours: int, incident_grace_hours: int, auto_apply: bool}
+     */
+    public function policy(): array
+    {
+        /** @var array<string, mixed> $defaults */
+        $defaults = config('crash_hunter.storage', []);
+        $row = Setting::query()->where('key', 'crashhunter.storage')->first();
+        $stored = is_array($row?->value) ? $row->value : [];
+
+        return [
+            'quota_gb' => max(1, (int) ($stored['quota_gb'] ?? $defaults['quota_gb'] ?? 5)),
+            'retention_days' => max(1, (int) ($stored['retention_days'] ?? $defaults['retention_days'] ?? 7)),
+            'max_bundles' => max(1, (int) ($stored['max_bundles'] ?? $defaults['max_bundles'] ?? 3)),
+            'spool_ttl_hours' => max(1, (int) ($stored['spool_ttl_hours'] ?? $defaults['spool_ttl_hours'] ?? 24)),
+            'incident_grace_hours' => max(1, (int) ($stored['incident_grace_hours'] ?? $defaults['incident_grace_hours'] ?? 24)),
+            'auto_apply' => (bool) ($stored['auto_apply'] ?? $defaults['auto_apply'] ?? false),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $audit
+     */
+    public function rememberAlert(array $audit): void
+    {
+        $level = $audit['alert_level'] ?? null;
+        $previous = Cache::get('crashhunter.storage.alert_level');
+        if ($level === null) {
+            Cache::forget('crashhunter.storage.alert_level');
+
+            return;
+        }
+        if ((int) $previous === (int) $level) {
+            return;
+        }
+        Cache::put('crashhunter.storage.alert_level', (int) $level, now()->addDay());
+        Log::warning('CrashHunter stockage', [
+            'alert_level' => (int) $level,
+            'usage_percent' => $audit['usage_percent'] ?? null,
+            'total_bytes' => $audit['total_bytes'] ?? null,
+            'quota_bytes' => $audit['quota_bytes'] ?? null,
+        ]);
+    }
+
+    /**
      * Uniquement pour serveur panel local / master.
      */
     public function isLocalHunterServer(Server $server): bool
@@ -128,25 +212,51 @@ final class CrashHunterDiskService
     {
         $total = (int) ($json['total_bytes'] ?? 0);
         $bundles = (int) ($json['bundles_bytes'] ?? 0);
-        $warning = $total >= 5 * 1024 * 1024 * 1024 || ($json['bundle_count'] ?? 0) >= 20;
+        $reports = (int) ($json['reports_bytes'] ?? 0);
+        $spool = (int) ($json['spool_bytes'] ?? 0);
+        $incidents = (int) ($json['incidents_bytes'] ?? 0);
+        $quota = (int) ($json['quota_bytes'] ?? 0);
+        if ($quota <= 0) {
+            $quota = max(1, (int) config('crash_hunter.storage.quota_gb', 5)) * 1073741824;
+        }
+        $percent = (float) ($json['usage_percent'] ?? ($quota > 0 ? round(($total / $quota) * 100, 1) : 0));
+        $alert = $json['alert_level'] ?? $this->alertLevel($percent);
+        $warning = $alert !== null;
 
         return [
             'available' => true,
             'path' => (string) ($json['path'] ?? '/opt/crashhunter'),
             'total_bytes' => $total,
             'bundles_bytes' => $bundles,
-            'reports_bytes' => (int) ($json['reports_bytes'] ?? 0),
+            'reports_bytes' => $reports,
             'logs_bytes' => (int) ($json['logs_bytes'] ?? 0),
             'data_bytes' => (int) ($json['data_bytes'] ?? 0),
+            'spool_bytes' => $spool,
+            'incidents_bytes' => $incidents,
             'bundle_count' => (int) ($json['bundle_count'] ?? 0),
             'report_count' => (int) ($json['report_count'] ?? 0),
+            'spool_count' => (int) ($json['spool_count'] ?? 0),
+            'incident_count' => (int) ($json['incident_count'] ?? 0),
+            'quota_bytes' => $quota,
+            'usage_percent' => $percent,
+            'alert_level' => $alert,
+            'candidates' => is_array($json['candidates'] ?? null) ? $json['candidates'] : [],
+            'candidate_count' => (int) ($json['candidate_count'] ?? 0),
+            'candidate_bytes' => (int) ($json['candidate_bytes'] ?? 0),
+            'candidates_truncated' => (bool) ($json['candidates_truncated'] ?? false),
+            'last_cleanup' => is_array($json['last_cleanup'] ?? null) ? $json['last_cleanup'] : null,
+            'dry_run' => (bool) ($json['dry_run'] ?? false),
             'warning' => $warning,
             'message' => $warning
-                ? 'Espace CrashHunter élevé — purgez les bundles (souvent ~300 Mo chacun).'
+                ? 'CrashHunter utilise '.$percent.' % du quota (seuil '.$alert.' %).'
                 : '',
             'total_human' => $this->formatBytes($total),
             'bundles_human' => $this->formatBytes($bundles),
-            'reports_human' => $this->formatBytes((int) ($json['reports_bytes'] ?? 0)),
+            'reports_human' => $this->formatBytes($reports),
+            'spool_human' => $this->formatBytes($spool),
+            'incidents_human' => $this->formatBytes($incidents),
+            'quota_human' => $this->formatBytes($quota),
+            'candidate_human' => $this->formatBytes((int) ($json['candidate_bytes'] ?? 0)),
         ];
     }
 
@@ -167,8 +277,8 @@ final class CrashHunterDiskService
             $sizes[$key] = is_dir($path) ? $this->directorySize($path) : 0;
         }
         $total = is_dir($base) ? $this->directorySize($base) : 0;
-        $bundleCount = is_dir($paths['bundles']) ? max(0, count(glob($paths['bundles'].'/*', GLOB_ONLYDIR) ?: []) ) : 0;
-        $reportCount = is_dir($paths['reports']) ? max(0, count(glob($paths['reports'].'/*', GLOB_ONLYDIR) ?: []) ) : 0;
+        $bundleCount = is_dir($paths['bundles']) ? max(0, count(glob($paths['bundles'].'/*', GLOB_ONLYDIR) ?: [])) : 0;
+        $reportCount = is_dir($paths['reports']) ? max(0, count(glob($paths['reports'].'/*', GLOB_ONLYDIR) ?: [])) : 0;
 
         return $this->normalizeAudit([
             'path' => $base,
@@ -221,6 +331,69 @@ final class CrashHunterDiskService
         }
 
         return null;
+    }
+
+    public function alertLevel(float $percent): ?int
+    {
+        if ($percent >= 95) {
+            return 95;
+        }
+        if ($percent >= 85) {
+            return 85;
+        }
+        if ($percent >= 70) {
+            return 70;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{success: bool, message: string, audit: array<string, mixed>}
+     */
+    private function invoke(string $action): array
+    {
+        if (PHP_OS_FAMILY !== 'Linux' || ! is_dir('/opt/crashhunter')) {
+            return ['success' => false, 'message' => 'CrashHunter introuvable sur /opt/crashhunter.', 'audit' => $this->auditLocal()];
+        }
+
+        $script = base_path('agent/scripts/crashhunter-disk-purge.sh');
+        $result = $this->scripts->run($script, $this->policyArgs($action), 300);
+        $output = trim($result->output.$result->errorOutput);
+        $success = $result->successful && str_contains($output, 'OK:');
+        $json = $this->extractJson($output);
+        $audit = $json !== null ? $this->normalizeAudit($json) : $this->auditLocal();
+
+        return [
+            'success' => $success,
+            'message' => $success
+                ? ($action === 'preview'
+                    ? 'Simulation : '.$audit['candidate_count'].' élément(s), '.$audit['candidate_human'].' libérables.'
+                    : 'Nettoyage appliqué. CrashHunter utilise '.$audit['total_human'].'.')
+                : ($output !== '' ? $output : 'Échec de la commande stockage CrashHunter.'),
+            'audit' => $audit,
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function policyArgs(string $action, bool $confirm = false): array
+    {
+        $policy = $this->policy();
+        $args = [
+            $action,
+            '--quota', (string) ($policy['quota_gb'] * 1073741824),
+            '--retention-days', (string) $policy['retention_days'],
+            '--max-bundles', (string) $policy['max_bundles'],
+            '--spool-ttl', (string) $policy['spool_ttl_hours'],
+            '--incident-grace', (string) $policy['incident_grace_hours'],
+        ];
+        if ($confirm || $action === 'all') {
+            $args[] = '--confirm';
+        }
+
+        return $args;
     }
 
     private function formatBytes(int $bytes): string

@@ -80,7 +80,7 @@ reclaim_disk_if_needed() {
     if [[ -n "${avail_kb}" ]] && (( avail_kb < 800000 )); then
         warn "Disque faible (${avail_kb} Ko) — purge CrashHunter"
         if [[ -x "${OBIORA_INSTALL_DIR}/agent/scripts/crashhunter-disk-purge.sh" ]]; then
-            bash "${OBIORA_INSTALL_DIR}/agent/scripts/crashhunter-disk-purge.sh" keep 2 || true
+            bash "${OBIORA_INSTALL_DIR}/agent/scripts/crashhunter-disk-purge.sh" apply || true
         fi
         journalctl --vacuum-size=80M 2>/dev/null || true
     fi

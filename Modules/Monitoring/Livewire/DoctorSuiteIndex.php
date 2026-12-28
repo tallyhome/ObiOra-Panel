@@ -7,24 +7,25 @@ namespace Modules\Monitoring\Livewire;
 use App\DTOs\SshConnection;
 use App\Models\DiagnosticReport;
 use App\Models\Server;
+use App\Services\Core\ServerManager;
 use App\Services\CrashHunter\CrashHunterDiskService;
 use App\Services\CrashHunter\CrashHunterMetricsService;
-use App\Services\Core\ServerManager;
-use App\Services\Diagnostics\DiagnosticsAgentVersionService;
-use App\Services\Diagnostics\DoctorDeployTargetResolver;
 use App\Services\Deploy\DeployLogService;
 use App\Services\Deploy\RemoteDeployLauncher;
+use App\Services\Diagnostics\DiagnosticsAgentVersionService;
 use App\Services\Diagnostics\DoctorDeployProgressService;
 use App\Services\Diagnostics\DoctorDeployRunner;
+use App\Services\Diagnostics\DoctorDeployTargetResolver;
 use App\Services\Diagnostics\DoctorRemoteDeployService;
 use App\Services\Diagnostics\DoctorSuiteService;
-use App\Services\Diagnostics\RemoteAgentControlService;
 use App\Services\Diagnostics\LocalDoctorDeployService;
+use App\Services\Diagnostics\RemoteAgentControlService;
 use App\Services\Diagnostics\ServerSshKeyService;
 use App\Services\Diagnostics\ServerTimezoneService;
 use App\Support\DoctorInstallHelper;
 use App\Support\PanelLocalTarget;
 use App\Support\TimezoneCatalog;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -75,6 +76,18 @@ final class DoctorSuiteIndex extends Component
 
     /** @var array<string, mixed> */
     public array $crashHunterDisk = [];
+
+    public string $storageQuotaGb = '5';
+
+    public string $storageRetentionDays = '7';
+
+    public string $storageMaxBundles = '3';
+
+    public string $storageSpoolTtl = '24';
+
+    public string $storageIncidentGrace = '24';
+
+    public bool $storageAutoApply = false;
 
     public bool $deployRunning = false;
 
@@ -660,6 +673,43 @@ final class DoctorSuiteIndex extends Component
         $this->dispatch('notify', type: $result['success'] ? 'success' : 'danger', message: $result['message']);
     }
 
+    public function saveCrashHunterStorage(CrashHunterDiskService $crashDisk): void
+    {
+        $this->authorizeDeploy();
+        $this->validate([
+            'storageQuotaGb' => 'required|integer|min:1|max:500',
+            'storageRetentionDays' => 'required|integer|min:1|max:365',
+            'storageMaxBundles' => 'required|integer|min:1|max:50',
+            'storageSpoolTtl' => 'required|integer|min:1|max:720',
+            'storageIncidentGrace' => 'required|integer|min:1|max:720',
+        ]);
+        $crashDisk->savePolicy([
+            'quota_gb' => (int) $this->storageQuotaGb,
+            'retention_days' => (int) $this->storageRetentionDays,
+            'max_bundles' => (int) $this->storageMaxBundles,
+            'spool_ttl_hours' => (int) $this->storageSpoolTtl,
+            'incident_grace_hours' => (int) $this->storageIncidentGrace,
+            'auto_apply' => $this->storageAutoApply,
+        ]);
+        $this->dispatch('notify', type: 'success', message: 'Politique de rétention CrashHunter enregistrée.');
+    }
+
+    public function previewCrashHunterStorage(CrashHunterDiskService $crashDisk): void
+    {
+        $this->authorizeDeploy();
+        $result = $crashDisk->preview();
+        $this->crashHunterDisk = $result['audit'];
+        $this->dispatch('notify', type: $result['success'] ? 'info' : 'danger', message: $result['message']);
+    }
+
+    public function applyCrashHunterStorage(CrashHunterDiskService $crashDisk): void
+    {
+        $this->authorizeDeploy();
+        $result = $crashDisk->apply();
+        $this->crashHunterDisk = $result['audit'];
+        $this->dispatch('notify', type: $result['success'] ? 'success' : 'danger', message: $result['message']);
+    }
+
     private function loadCrashHunterDisk(CrashHunterDiskService $crashDisk, ?Server $server): void
     {
         if ($server === null || ! $crashDisk->isLocalHunterServer($server)) {
@@ -669,6 +719,13 @@ final class DoctorSuiteIndex extends Component
         }
 
         $this->crashHunterDisk = $crashDisk->auditLocal();
+        $policy = $crashDisk->policy();
+        $this->storageQuotaGb = (string) $policy['quota_gb'];
+        $this->storageRetentionDays = (string) $policy['retention_days'];
+        $this->storageMaxBundles = (string) $policy['max_bundles'];
+        $this->storageSpoolTtl = (string) $policy['spool_ttl_hours'];
+        $this->storageIncidentGrace = (string) $policy['incident_grace_hours'];
+        $this->storageAutoApply = (bool) $policy['auto_apply'];
     }
 
     public function inspectSnapshot(int $snapshotId, CrashHunterMetricsService $metrics): void
@@ -738,7 +795,7 @@ final class DoctorSuiteIndex extends Component
         $reportCount = (int) ($reportStats['count'] ?? 0);
         $lastReportAt = $reportStats['last_at'] ?? null;
         $lastReportLabel = $lastReportAt
-            ? \Illuminate\Support\Carbon::parse($lastReportAt)->format('d/m/Y H:i')
+            ? Carbon::parse($lastReportAt)->format('d/m/Y H:i')
             : null;
 
         $panelDeployLogs = collect();

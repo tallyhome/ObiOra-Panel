@@ -190,6 +190,14 @@ retention:
   retention_days: 7
   compress_after_days: 1
   max_bundles: 3
+  min_keep_reports: 3
+  quota_bytes: 5368709120
+  spool_ttl_hours: 24
+  spool_max_attempts: 3
+  incident_grace_hours: 24
+  inflight_seconds: 120
+  # true = le daemon journalise seulement. L'apply passe par le panel.
+  dry_run: true
 
 rules:
   path: ""

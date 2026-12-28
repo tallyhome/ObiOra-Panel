@@ -77,6 +77,35 @@ final class CrashHunterDiskServiceTest extends TestCase
         ]);
 
         $this->assertTrue($result['warning']);
+        $this->assertSame(95, $result['alert_level']);
         $this->assertStringContainsString('Go', $result['total_human']);
+    }
+
+    public function test_alert_levels_follow_quota_thresholds(): void
+    {
+        $executor = new class implements SystemExecutorInterface
+        {
+            public function run(string $command, array $options = []): ProcessResult
+            {
+                return ProcessResult::success();
+            }
+
+            public function runScript(string $path, array $args = []): ProcessResult
+            {
+                return ProcessResult::success();
+            }
+
+            public function runAsUser(string $user, string $command, array $options = []): ProcessResult
+            {
+                return ProcessResult::success();
+            }
+        };
+
+        $service = new CrashHunterDiskService(new PrivilegedScriptRunner($executor));
+
+        $this->assertNull($service->alertLevel(69));
+        $this->assertSame(70, $service->alertLevel(70));
+        $this->assertSame(85, $service->alertLevel(90));
+        $this->assertSame(95, $service->alertLevel(99));
     }
 }

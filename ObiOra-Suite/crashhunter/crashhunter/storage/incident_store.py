@@ -81,10 +81,13 @@ class IncidentStore:
             return False
         try:
             data = json.loads(closed_path.read_text(encoding="utf-8"))
+            import time
+            closed_wall = float(data.get("closed_at", 0))
+            if closed_wall > 0:
+                return (time.time() - closed_wall) >= self.retention_grace_seconds
             closed_at = float(data.get("closed_at_mono", 0))
             if closed_at <= 0:
                 return False
-            import time
             return (time.monotonic() - closed_at) >= self.retention_grace_seconds
         except (OSError, json.JSONDecodeError, TypeError):
             return False
@@ -203,6 +206,7 @@ class IncidentStore:
         payload: dict[str, Any] = {"status": status.value, "updated_at": time.time()}
         if status == IncidentLifecycle.CLOSED:
             payload["closed_at_mono"] = time.monotonic()
+            payload["closed_at"] = time.time()
         try:
             self._atomic_write_json(path, payload, indent=None)
         except OSError as exc:

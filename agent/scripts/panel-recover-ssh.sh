@@ -71,9 +71,7 @@ avail_kb="$(df -Pk /opt 2>/dev/null | awk 'NR==2 {print $4}' || df -Pk / | awk '
 if [[ -n "${avail_kb}" ]] && (( avail_kb < 800000 )); then
     warn "Disque faible (${avail_kb} Ko libres) — purge CrashHunter bundles…"
     if [[ -x "${OBIORA_INSTALL_DIR}/agent/scripts/crashhunter-disk-purge.sh" ]]; then
-        bash "${OBIORA_INSTALL_DIR}/agent/scripts/crashhunter-disk-purge.sh" keep 2 || true
-    else
-        rm -rf /opt/crashhunter/bundles/* /opt/crashhunter/reports/* 2>/dev/null || true
+        bash "${OBIORA_INSTALL_DIR}/agent/scripts/crashhunter-disk-purge.sh" apply || true
     fi
     journalctl --vacuum-size=100M 2>/dev/null || true
     df -h / /opt 2>/dev/null || true
