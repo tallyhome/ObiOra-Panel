@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Version actuelle : v4.4.1</strong>
+  <strong>Version actuelle : v4.4.3</strong>
 </p>
 
 ## Aperçu

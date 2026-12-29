@@ -9,6 +9,7 @@ use App\Models\DiagnosticReport;
 use App\Models\Server;
 use App\Services\Core\ServerManager;
 use App\Services\CrashHunter\CrashHunterDiskService;
+use App\Services\Diagnostics\DiagnosticsDiskService;
 use App\Services\CrashHunter\CrashHunterMetricsService;
 use App\Services\Deploy\DeployLogService;
 use App\Services\Deploy\RemoteDeployLauncher;
@@ -135,11 +136,15 @@ final class DoctorSuiteIndex extends Component
 
     public bool $timezoneLoading = false;
 
+    /** @var array<string, mixed> */
+    public array $diagnosticsDisk = [];
+
     public function mount(
         ServerManager $servers,
         DoctorInstallHelper $doctor,
         ServerSshKeyService $sshKeys,
         CrashHunterDiskService $crashDisk,
+        DiagnosticsDiskService $diagnosticsDisk,
     ): void {
         abort_unless(auth()->user()?->can('modules.view'), 403);
 
@@ -160,6 +165,7 @@ final class DoctorSuiteIndex extends Component
         $this->sshHost = $current?->ip_address ?? '';
         $this->resumeDeployIfRunning();
         $this->loadCrashHunterDisk($crashDisk, $current);
+        $this->diagnosticsDisk = $diagnosticsDisk->audit();
     }
 
     public function updatedServerId(
@@ -646,6 +652,21 @@ final class DoctorSuiteIndex extends Component
     public function closeSnapshot(): void
     {
         $this->selectedSnapshot = null;
+    }
+
+    public function refreshDiagnosticsDisk(DiagnosticsDiskService $diagnosticsDisk): void
+    {
+        \Illuminate\Support\Facades\Cache::forget('diagnostics-disk-audit');
+        $this->diagnosticsDisk = $diagnosticsDisk->audit();
+    }
+
+    public function purgeDiagnosticsDisk(DiagnosticsDiskService $diagnosticsDisk): void
+    {
+        abort_unless(auth()->user()?->can('modules.manage'), 403);
+
+        $result = $diagnosticsDisk->purge();
+        $this->diagnosticsDisk = $result['audit'];
+        $this->dispatch('notify', type: $result['success'] ? 'success' : 'danger', message: $result['message']);
     }
 
     public function refreshCrashHunterDisk(CrashHunterDiskService $crashDisk): void

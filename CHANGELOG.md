@@ -12,6 +12,14 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/).
 - **Correctif** : signal régulier pendant le script, délai porté à 12 min, erreur visible si le worker meurt ou si `obiora-queue` ne démarre pas
 - **Rapport** : un score inférieur à 70 % n'efface plus le JSON Doctor (exit code 1)
 
+## v4.4.3 - 2026-12-29
+
+### Sécurité — Corriger confirme le pare-feu, et purge des rapports
+
+- **Corriger** : le message indique ce qui a été fait (pare-feu firewalld ou UFW, ports SSH/HTTP/HTTPS). Un simple `OK:enable-firewall:firewalld active` ne suffit plus : le service doit vraiment tourner. Un nouveau scan suit pour retirer le point du rapport.
+- **Détection** : UFW « inactive » n'est plus lu comme actif. firewalld est aussi vu via `firewall-cmd --state`. Le scan utilise le Doctor livré avec le panel.
+- **Purge** : bouton « Tout purger » sur Sécurité et Doctor & Suite. Il retire les rapports, bundles et copies d'envoi de Crash Analyzer, CrashHunter et Doctor. Les agents et le dernier rapport Doctor de chaque serveur restent.
+
 ## v4.4.2 - 2026-12-28
 
 ### Stockage CrashHunter — la file d'envoi ne se recopie plus

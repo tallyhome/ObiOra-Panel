@@ -26,7 +26,6 @@ final class SecurityRemediationService
     public function __construct(
         private readonly PrivilegedScriptRunner $scripts,
         private readonly ServerManager $servers,
-        private readonly SecurityScanTriggerService $scanTrigger,
     ) {}
 
     /**
@@ -44,15 +43,11 @@ final class SecurityRemediationService
         if ($isLocal) {
             $result = $this->scripts->run($script, [$action], 300);
             $output = trim($result->output.$result->errorOutput);
-            $success = $result->successful && str_starts_with($output, 'OK:');
-
-            if ($success) {
-                $this->scanTrigger->trigger($server);
-            }
+            $success = $result->successful && str_contains($output, 'OK:') && ! str_contains($output, 'ERREUR:');
 
             return [
                 'success' => $success,
-                'message' => $success ? 'Durcissement appliqué.' : ($output ?: 'Échec durcissement.'),
+                'message' => self::describe($action, $output, $success),
                 'output' => $output,
             ];
         }
@@ -61,17 +56,38 @@ final class SecurityRemediationService
         $remoteScript = '/opt/obiora-doctor-agent/security-harden.sh';
         $result = $executor->run("bash {$remoteScript} ".escapeshellarg($action), ['timeout' => 300]);
         $output = trim($result->output.$result->errorOutput);
-        $success = $result->successful && str_contains($output, 'OK:');
-
-        if ($success) {
-            $this->scanTrigger->trigger($server);
-        }
+        $success = ($result->successful || str_contains($output, 'OK:')) && ! str_contains($output, 'ERREUR:');
 
         return [
             'success' => $success,
-            'message' => $success ? 'Durcissement appliqué sur le serveur distant.' : ($output ?: 'Échec durcissement distant.'),
+            'message' => self::describe($action, $output, $success),
             'output' => $output,
         ];
+    }
+
+    public static function describe(string $action, string $output, bool $success): string
+    {
+        if (! $success) {
+            $clean = trim(preg_replace('/^OK:.*$/m', '', $output) ?? $output);
+
+            return $clean !== '' ? $clean : 'Le durcissement n\'a pas abouti.';
+        }
+
+        if ($action === 'all') {
+            return 'Durcissement appliqué (Fail2ban, pare-feu, permissions, rkhunter).';
+        }
+
+        $detail = match (true) {
+            str_contains($output, 'enable-firewall:firewalld') => 'Pare-feu firewalld actif. SSH, HTTP et HTTPS sont autorisés.',
+            str_contains($output, 'enable-firewall:ufw') => 'Pare-feu UFW actif. SSH, HTTP et HTTPS sont autorisés.',
+            str_contains($output, 'enable-fail2ban') => 'Fail2ban est actif.',
+            str_contains($output, 'secure-env-perms') => 'Permissions des fichiers sensibles resserrées.',
+            str_contains($output, 'install-rkhunter') => 'rkhunter est installé.',
+            str_contains($output, 'OK:all') => 'Durcissement appliqué (Fail2ban, pare-feu, permissions, rkhunter).',
+            default => 'Durcissement appliqué.',
+        };
+
+        return $detail;
     }
 
     /**

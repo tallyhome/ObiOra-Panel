@@ -22,6 +22,7 @@ final class PrivilegedScripts
         'backup-restore.sh',
         'bootstrap-doctor-agent.sh',
         'crashhunter-disk-purge.sh',
+        'diagnostics-disk-purge.sh',
         'dns-status.sh',
         'dns-zone.sh',
         'docker-action.sh',

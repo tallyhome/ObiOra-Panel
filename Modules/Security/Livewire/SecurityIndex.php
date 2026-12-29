@@ -7,6 +7,7 @@ namespace Modules\Security\Livewire;
 use App\Jobs\Security\TriggerSecurityScanJob;
 use App\Models\Server;
 use App\Services\Core\ServerManager;
+use App\Services\Diagnostics\DiagnosticsDiskService;
 use App\Services\Security\SecurityAuditService;
 use App\Services\Security\SecurityRemediationService;
 use App\Services\Security\SecurityScanProgressService;
@@ -37,14 +38,22 @@ final class SecurityIndex extends Component
 
     public bool $actionOk = false;
 
-    public function mount(ServerManager $servers, SecurityAuditService $auditService, SecurityScanProgressService $progress): void
-    {
+    /** @var array<string, mixed> */
+    public array $diagnosticsDisk = [];
+
+    public function mount(
+        ServerManager $servers,
+        SecurityAuditService $auditService,
+        SecurityScanProgressService $progress,
+        DiagnosticsDiskService $diagnosticsDisk,
+    ): void {
         abort_unless(auth()->user()?->can('modules.view'), 403);
 
         $eligible = $servers->all()->filter(fn (Server $s) => $auditService->isEligible($s));
 
         if ($eligible->isEmpty()) {
             $this->fleet = [];
+            $this->diagnosticsDisk = $diagnosticsDisk->audit();
 
             return;
         }
@@ -56,6 +65,7 @@ final class SecurityIndex extends Component
 
         $this->refreshAudit($auditService, $servers);
         $this->syncScanProgress($progress);
+        $this->diagnosticsDisk = $diagnosticsDisk->audit();
     }
 
     public function updatedServerId(ServerManager $servers, SecurityAuditService $auditService, SecurityScanProgressService $progress): void
@@ -126,8 +136,13 @@ final class SecurityIndex extends Component
         $this->settleScan($progress, $servers, $auditService);
     }
 
-    public function applyHardening(string $action, SecurityRemediationService $remediation, ServerManager $servers, SecurityAuditService $auditService): void
-    {
+    public function applyHardening(
+        string $action,
+        SecurityRemediationService $remediation,
+        ServerManager $servers,
+        SecurityAuditService $auditService,
+        SecurityScanProgressService $progress,
+    ): void {
         abort_unless(auth()->user()?->can('modules.manage'), 403);
 
         $server = $this->currentServer($servers, $auditService);
@@ -138,11 +153,41 @@ final class SecurityIndex extends Component
         }
 
         $result = $remediation->apply($server, $action);
+        $this->refreshAudit($auditService, $servers);
+        $this->actionOk = $result['success'];
+        $message = $result['message'];
+
+        if ($result['success']) {
+            $existing = $progress->get($server->id);
+            $busy = is_array($existing) && in_array($existing['status'] ?? '', ['queued', 'running'], true);
+            if (! $busy) {
+                $progress->queue($server->id);
+                $this->scanning = true;
+                $this->scanProgress = $progress->get($server->id);
+                TriggerSecurityScanJob::dispatch($server->id);
+            }
+            $message .= ' Un nouveau scan vérifie que le point a disparu.';
+        }
+
+        $this->actionMessage = $message;
+        $this->dispatch('notify', type: $result['success'] ? 'success' : 'danger', message: $message);
+    }
+
+    public function refreshDiagnosticsDisk(DiagnosticsDiskService $diagnosticsDisk): void
+    {
+        \Illuminate\Support\Facades\Cache::forget('diagnostics-disk-audit');
+        $this->diagnosticsDisk = $diagnosticsDisk->audit();
+    }
+
+    public function purgeDiagnosticsDisk(DiagnosticsDiskService $diagnosticsDisk): void
+    {
+        abort_unless(auth()->user()?->can('modules.manage'), 403);
+
+        $result = $diagnosticsDisk->purge();
+        $this->diagnosticsDisk = $result['audit'];
         $this->actionOk = $result['success'];
         $this->actionMessage = $result['message'];
-
         $this->dispatch('notify', type: $result['success'] ? 'success' : 'danger', message: $result['message']);
-        $this->refreshAudit($auditService, $servers);
     }
 
     public function render(SecurityRemediationService $remediation, ServerManager $servers, SecurityAuditService $auditService)

@@ -44,31 +44,77 @@ secure_env_perms() {
     echo "OK:secure-env-perms:${fixed} fichier(s) chmod 600"
 }
 
-enable_firewall() {
+firewalld_running() {
+    if systemctl is-active --quiet firewalld 2>/dev/null; then
+        return 0
+    fi
+    if ! command -v firewall-cmd >/dev/null 2>&1; then
+        return 1
+    fi
+    local state
+    state="$(firewall-cmd --state 2>/dev/null || true)"
+    [[ "${state}" == "running" ]]
+}
+
+ufw_running() {
+    command -v ufw >/dev/null 2>&1 || return 1
+    local first
+    first="$(ufw status 2>/dev/null | head -n 1 | tr '[:upper:]' '[:lower:]' | tr -d '\r')"
+    [[ "${first}" == "status: active" ]]
+}
+
+open_firewalld_ports() {
     local ssh_port="${OBIORA_SSH_PORT:-22}"
-    if command -v ufw >/dev/null 2>&1; then
-        ufw --force default deny incoming
-        ufw --force default allow outgoing
-        ufw allow "${ssh_port}/tcp" >/dev/null 2>&1 || true
-        ufw allow 80/tcp >/dev/null 2>&1 || true
-        ufw allow 443/tcp >/dev/null 2>&1 || true
-        ufw --force enable
-        echo "OK:enable-firewall:ufw active"
-    elif command -v firewall-cmd >/dev/null 2>&1; then
-        systemctl enable --now firewalld
-        if [[ "${ssh_port}" == "22" ]]; then
-            firewall-cmd --permanent --add-service=ssh >/dev/null 2>&1 || true
-        else
-            firewall-cmd --permanent --add-port="${ssh_port}/tcp" >/dev/null 2>&1 || true
-        fi
-        firewall-cmd --permanent --add-service=http >/dev/null 2>&1 || true
-        firewall-cmd --permanent --add-service=https >/dev/null 2>&1 || true
-        firewall-cmd --reload
-        echo "OK:enable-firewall:firewalld active"
+    systemctl enable --now firewalld
+    if [[ "${ssh_port}" == "22" ]]; then
+        firewall-cmd --permanent --add-service=ssh >/dev/null 2>&1 || true
     else
-        echo "ERREUR: ni ufw ni firewalld disponible" >&2
+        firewall-cmd --permanent --add-port="${ssh_port}/tcp" >/dev/null 2>&1 || true
+    fi
+    firewall-cmd --permanent --add-service=http >/dev/null 2>&1 || true
+    firewall-cmd --permanent --add-service=https >/dev/null 2>&1 || true
+    firewall-cmd --reload
+    if ! firewalld_running; then
+        echo "ERREUR: firewalld n'est pas actif après le démarrage" >&2
         exit 1
     fi
+    echo "OK:enable-firewall:firewalld active"
+}
+
+open_ufw_ports() {
+    local ssh_port="${OBIORA_SSH_PORT:-22}"
+    ufw --force default deny incoming
+    ufw --force default allow outgoing
+    ufw allow "${ssh_port}/tcp" >/dev/null 2>&1 || true
+    ufw allow 80/tcp >/dev/null 2>&1 || true
+    ufw allow 443/tcp >/dev/null 2>&1 || true
+    ufw --force enable
+    if ! ufw_running; then
+        echo "ERREUR: UFW n'est pas actif après l'activation" >&2
+        exit 1
+    fi
+    echo "OK:enable-firewall:ufw active"
+}
+
+enable_firewall() {
+    if firewalld_running; then
+        open_firewalld_ports
+        return
+    fi
+    if ufw_running; then
+        open_ufw_ports
+        return
+    fi
+    if command -v firewall-cmd >/dev/null 2>&1; then
+        open_firewalld_ports
+        return
+    fi
+    if command -v ufw >/dev/null 2>&1; then
+        open_ufw_ports
+        return
+    fi
+    echo "ERREUR: ni ufw ni firewalld disponible" >&2
+    exit 1
 }
 
 install_rkhunter() {

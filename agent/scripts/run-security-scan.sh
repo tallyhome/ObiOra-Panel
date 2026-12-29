@@ -29,7 +29,15 @@ if [[ "${1:-}" == "__obiora_env" ]]; then
 fi
 
 ENV_FILE="${OBIORA_DOCTOR_ENV:-/opt/obiora-doctor-agent/agent.env}"
-DOCTOR_DIR="${OBIORA_DOCTOR_DIR:-/opt/obiora-doctor}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PANEL_DOCTOR="$(cd "${SCRIPT_DIR}/../.." && pwd)/ObiOra-Doctor"
+if [[ -n "${OBIORA_DOCTOR_DIR:-}" ]]; then
+    DOCTOR_DIR="${OBIORA_DOCTOR_DIR}"
+elif [[ -f "${PANEL_DOCTOR}/obiora.sh" ]]; then
+    DOCTOR_DIR="${PANEL_DOCTOR}"
+else
+    DOCTOR_DIR="/opt/obiora-doctor"
+fi
 
 for env_file in "${ENV_FILE}" /etc/obiora/monitor-agent.env; do
     # shellcheck source=/dev/null
@@ -51,8 +59,8 @@ SECURITY_MODULES="security,obiora,firewall,malware,network,ssl,accounts,persiste
 
 run_python_scan() {
     local doctor_bin=""
-    if [[ -x "${DOCTOR_DIR}/obiora.sh" ]]; then
-        doctor_bin="${DOCTOR_DIR}/obiora.sh"
+    if [[ -f "${DOCTOR_DIR}/obiora.sh" ]]; then
+        doctor_bin="bash ${DOCTOR_DIR}/obiora.sh"
     elif [[ -f "${DOCTOR_DIR}/bin/obiora-doctor.py" ]]; then
         doctor_bin="python3 ${DOCTOR_DIR}/bin/obiora-doctor.py"
     fi

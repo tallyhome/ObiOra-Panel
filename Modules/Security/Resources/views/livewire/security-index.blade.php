@@ -74,7 +74,7 @@
                 </div>
                 @endif
 
-                @if($actionMessage && !$scanning)
+                @if($actionMessage)
                     <div class="mt-3 small {{ $actionOk ? 'text-success' : 'text-danger' }}">{{ $actionMessage }}</div>
                 @endif
             </div>
@@ -224,6 +224,8 @@
                     </div>
                 @endif
             @endif
+
+            @include('partials.diagnostics-disk')
 
             {{-- Actions durcissement manuelles --}}
             @if($canManage)

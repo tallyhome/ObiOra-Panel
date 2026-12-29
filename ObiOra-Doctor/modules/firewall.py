@@ -9,6 +9,18 @@ from core.module import DiagnosticModule
 from modules._helpers import systemd_active
 
 
+def ufw_is_active(stdout: str) -> bool:
+    """Return True only when UFW reports Status: active.
+
+    The word "inactive" contains "active", so a substring check is wrong.
+    """
+
+    if not stdout.strip():
+        return False
+    first = stdout.strip().splitlines()[0].strip().lower()
+    return first in {"status: active", "active"}
+
+
 class FirewallModule(DiagnosticModule):
     """Collect and diagnose firewall state."""
 
@@ -19,6 +31,9 @@ class FirewallModule(DiagnosticModule):
         """Collect firewalld, ufw and nftables data."""
 
         firewalld_active, _ = systemd_active(self.runner, "firewalld")
+        firewall_cmd = self.runner.run(["firewall-cmd", "--state"], timeout_seconds=5)
+        if "running" in firewall_cmd.stdout.lower():
+            firewalld_active = True
         ufw_status = self.runner.run(["ufw", "status"])
         nft = self.runner.run(["nft", "list", "ruleset"])
         return {
@@ -27,8 +42,9 @@ class FirewallModule(DiagnosticModule):
             "metrics": {
                 "firewalld_active": firewalld_active,
                 "ufw_available": not ufw_status.missing,
-                "ufw_active": "active" in ufw_status.stdout.lower(),
+                "ufw_active": ufw_is_active(ufw_status.stdout),
                 "nft_available": not nft.missing,
+                "nft_has_rules": bool(nft.stdout.strip()) and nft.ok,
             },
         }
 
@@ -45,7 +61,7 @@ class FirewallModule(DiagnosticModule):
             active_layers.append("firewalld")
         if metrics["ufw_active"]:
             active_layers.append("ufw")
-        if metrics["nft_available"] and raw_data["nft"]["ok"]:
+        if metrics.get("nft_has_rules"):
             active_layers.append("nftables")
 
         if not active_layers:

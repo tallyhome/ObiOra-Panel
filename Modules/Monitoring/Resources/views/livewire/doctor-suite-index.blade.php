@@ -21,6 +21,8 @@
         @endif
     </div>
 
+    @include('partials.diagnostics-disk')
+
     <div class="alert alert-info py-3 mb-4">
         <p class="fw-semibold mb-2">Comment installer les agents sur un serveur dédié et/ou VPS ?</p>
         <ol class="small mb-0 ps-3">
